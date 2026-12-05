@@ -109,5 +109,9 @@ Require(kept.Background == .4f && kept.Content == .8f && kept.X == 300 && kept.Y
 Require(ToolRules.Smooth(0, 16) == 16 && Math.Abs(ToolRules.Smooth(16, 26) - 17) < 1e-9 && ToolRules.Smooth(16, double.NaN) == 16 && ToolRules.Smooth(16, -1) == 16, "Frame-time smoothing");
 
 if (failures > 0) { Console.WriteLine($"{failures} check(s) failed."); return 1; }
-Console.WriteLine("PASS: flight directions, bounded turning, motor speeds and guards, teleport placement, freecam look, wheel speed and movement, hitbox decoding, health, speed, stamina and position rules, window opacity and settings.");
+Require(ToolRules.RepairAnsiUtf8("Vaal Hazak Fl\u00C3\u00A9au", 1252) == "Vaal Hazak Fl\u00E9au", "Accented name repaired");
+Require(ToolRules.RepairAnsiUtf8("Rathalos", 1252) == "Rathalos" && ToolRules.RepairAnsiUtf8("Fl\u00E9au", 1252) == "Fl\u00E9au", "Plain and already-correct names kept");
+Require(ToolRules.RepairAnsiUtf8("\u00C5\u201C", 1252) == "\u0153" && ToolRules.RepairAnsiUtf8("\u00C3\u008F", 1252) == "\u00CF", "1252 high bytes and pass-through bytes");
+Require(ToolRules.RepairAnsiUtf8("\u0422\u0435", 1251) is not null, "Other code pages do not throw");
+Console.WriteLine("PASS: flight directions, bounded turning, motor speeds and guards, teleport placement, freecam look, wheel speed and movement, hitbox decoding, health, speed, stamina and position rules, window opacity and settings, accented monster names.");
 return 0;

@@ -118,6 +118,8 @@ projects used for reading; see `references.lock.json`.
 
 ## Status
 
+0.3.4, 2026-12-05: monster names with accents (French game: "Vaal Hazak Fléau") are shown correctly. SharpPluginLoader decodes the game's UTF-8 names with the Windows code page (still so in 3.1.0); HunterTools re-decodes them (`ToolRules.RepairAnsiUtf8`, covered by the checks).
+
 0.3.3, 2026-12-05: the status window has a close button (X), like the
 other mods' windows; it hides the window like Insert.
 

@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Numerics;
+using System.Text;
 
 namespace HunterTools;
 
@@ -128,6 +129,45 @@ public static class ToolRules
     // Exponential smoothing for the frame-time readout; the first sample is taken as is.
     public static double Smooth(double previous, double sample) =>
         !double.IsFinite(sample) || sample < 0 ? previous : previous <= 0 ? sample : previous * .9 + sample * .1;
+
+    // SharpPluginLoader (2.0.0, still in 3.1.0) builds monster names with
+    // new string(sbyte*), which decodes the game's UTF-8 text with the Windows
+    // ANSI code page: "Fléau" arrives as "FlÃ©au". Re-encode with that code
+    // page and decode as strict UTF-8; anything that does not round-trip is
+    // returned unchanged.
+    public static string RepairAnsiUtf8(string text, int codePage)
+    {
+        if (string.IsNullOrEmpty(text) || text.All(c => c < 0x80)) return text;
+        try
+        {
+            byte[] bytes;
+            if (codePage == 1252)
+            {
+                // Exact inverse of Windows' 1252 table, including the five bytes it
+                // passes through unchanged (0x81, 0x8D, 0x8F, 0x90, 0x9D).
+                bytes = new byte[text.Length];
+                for (int i = 0; i < text.Length; i++)
+                {
+                    char c = text[i];
+                    int index = Cp1252High.IndexOf(c);
+                    if (index >= 0) bytes[i] = (byte)(0x80 + index);
+                    else if (c <= 0xFF) bytes[i] = (byte)c;
+                    else return text;
+                }
+            }
+            else
+            {
+                Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+                bytes = Encoding.GetEncoding(codePage, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback).GetBytes(text);
+            }
+            return new UTF8Encoding(false, true).GetString(bytes);
+        }
+        catch (Exception) { return text; }
+    }
+
+    // Unicode characters of Windows-1252 bytes 0x80 to 0x9F ('\0' marks the five undefined ones).
+    private const string Cp1252High = "\u20AC\0\u201A\u0192\u201E\u2026\u2020\u2021\u02C6\u2030\u0160\u2039\u0152\0\u017D\0" +
+        "\0\u2018\u2019\u201C\u201D\u2022\u2013\u2014\u02DC\u2122\u0161\u203A\u0153\0\u017E\u0178";
 
     // Game units are centimetres.
     public static string FormatPosition(Vector3 p) =>

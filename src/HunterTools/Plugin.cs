@@ -268,9 +268,11 @@ public sealed partial class Plugin : IPlugin
 
     private static Player? CurrentPlayer() => SingletonManager.GetSingleton("sPlayer") is not null ? Player.MainPlayer : null;
 
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern uint GetACP();
+
     private static string MonsterName(Monster monster)
     {
-        try { return monster.Name; } catch { return monster.Type.ToString(); }
+        try { return ToolRules.RepairAnsiUtf8(monster.Name, (int)GetACP()); } catch { return monster.Type.ToString(); }
     }
 
     private static float SafeHealth(Monster monster)
