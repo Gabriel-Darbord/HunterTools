@@ -42,6 +42,27 @@ Require(Near(beside, new Vector3(0, 300, -1500)), "Teleport is not on the hunter
 beside = FlightRules.BesideTarget(Vector3.Zero, Vector3.Zero, Vector3.UnitX);
 Require(Near(beside, new Vector3(1500, 300, 0)), "Hunter on top of the monster does not use its facing");
 
+// Freecam.
+Require(Near(FlightRules.LookDirection(0, 0), Vector3.UnitZ) && Near(FlightRules.LookDirection(MathF.PI / 2, 0), Vector3.UnitX), "Look direction yaw");
+Require(FlightRules.LookDirection(0, .5f).Y > 0, "Positive pitch does not look up");
+Require(FlightRules.LookAngles(new Vector3(1, 1, 0), out var lookYaw, out var lookPitch) &&
+    MathF.Abs(lookYaw - MathF.PI / 2) < .001f && MathF.Abs(lookPitch - MathF.PI / 4) < .001f, "Look angles from a direction");
+Require(!FlightRules.LookAngles(Vector3.Zero, out _, out _), "Zero direction accepted");
+var screenRight = FlightRules.MoveDirection(0, false, false, false, true);
+var (turnYaw, _) = FlightRules.Look(0, 0, 100, 0);
+Require(Vector3.Dot(FlightRules.LookDirection(turnYaw, 0), screenRight) > 0, "Mouse right does not turn toward screen right");
+Require(FlightRules.Look(0, 0, 0, 100).Pitch < 0, "Mouse down does not look down");
+Require(FlightRules.Look(0, 1.4f, 0, -10000) == (0, 1.4f), "Mouse spike accepted");
+Require(MathF.Abs(FlightRules.Look(0, 1.4f, 0, -1000).Pitch - FlightRules.MaxPitch) < .001f, "Pitch is not clamped");
+Require(MathF.Abs(FlightRules.FreecamSpeed(1, 120) - 1.25f) < .001f && MathF.Abs(FlightRules.FreecamSpeed(1, -240) - .64f) < .001f &&
+    FlightRules.FreecamSpeed(9, 1200) == 10 && FlightRules.FreecamSpeed(2, 0) == 2, "Freecam wheel speed");
+var eye = FlightRules.FreecamStep(Vector3.Zero, 0, MathF.PI / 4, true, false, false, false, 0, 1, .1f);
+Require(Near(eye, new Vector3(0, 150 * MathF.Sin(MathF.PI / 4), 150 * MathF.Cos(MathF.PI / 4)), .1f), "Freecam forward does not follow the view");
+eye = FlightRules.FreecamStep(Vector3.Zero, 0, MathF.PI / 4, false, false, false, true, 0, 1, .1f);
+Require(MathF.Abs(eye.Y) < .001f && Vector3.Dot(eye, screenRight) > 149, "Freecam strafe is not level to screen right");
+Require(Near(FlightRules.FreecamStep(Vector3.Zero, 0, 0, false, false, false, false, 1, 2, .1f), new Vector3(0, 300, 0)), "Freecam climb/speed");
+Require(FlightRules.FreecamStep(Vector3.Zero, 0, 0, true, false, false, false, 0, float.NaN, .1f) == Vector3.Zero, "Invalid freecam speed moved");
+
 if (failures > 0) { Console.WriteLine($"{failures} check(s) failed."); return 1; }
-Console.WriteLine("PASS: flight directions, bounded turning, motor speeds and guards, teleport placement.");
+Console.WriteLine("PASS: flight directions, bounded turning, motor speeds and guards, teleport placement, freecam look, wheel speed and movement.");
 return 0;

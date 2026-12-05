@@ -13,7 +13,7 @@ namespace HunterTools;
 // save/return position. Local only: the game is not told about any of it, so
 // other players may see your hunter jump around. Everything is restored when
 // switched off, at quest/stage changes and on unload.
-public sealed class Plugin : IPlugin
+public sealed partial class Plugin : IPlugin
 {
     public string Name => "HunterTools";
     public string Author => "HunterTools";
@@ -26,7 +26,7 @@ public sealed class Plugin : IPlugin
     private bool _godmode, _visible = true;
 
     private readonly FlightMotor _flight = new();
-    private nint _flightPlayer;
+    private nint _heldPlayer;        // hunter whose update we paused (flight or freecam)
 
     private nint _target;            // selected monster (address used only as a lookup key)
     private Vector3? _saved;
@@ -50,6 +50,7 @@ public sealed class Plugin : IPlugin
     {
         lock (_gate)
         {
+            EndFreecam("unload");
             EndFlight("unload");
             _guard?.Dispose(); _guard = null;
         }
@@ -64,6 +65,7 @@ public sealed class Plugin : IPlugin
             try { Update(deltaTime); }
             catch (Exception error)
             {
+                EndFreecam("error");
                 EndFlight("error");
                 Say("Stopped after an error; see the log.");
                 Log.Error($"[HunterTools] {error}");
@@ -78,7 +80,7 @@ public sealed class Plugin : IPlugin
         bool ctrl = focused && Down(VkControl);
         if (Edge(VkInsert, focused)) _visible = !_visible;
         bool godKey = Edge('G', ctrl), flyKey = Edge('F', ctrl), nextKey = Edge('N', ctrl), tpKey = Edge('T', ctrl),
-            saveKey = Edge('K', ctrl), returnKey = Edge('L', ctrl);
+            saveKey = Edge('K', ctrl), returnKey = Edge('L', ctrl), camKey = Edge('C', ctrl);
 
         var player = CurrentPlayer();
         _guard?.Protect(_godmode && player is not null && TryReadPointer(player.Instance + 0x7630, out var health) ? health : 0);
@@ -88,45 +90,60 @@ public sealed class Plugin : IPlugin
             if (_guard is null) Say("Godmode unavailable: " + _guardError);
             else { _godmode = !_godmode; Say(_godmode ? "Godmode on." : "Godmode off."); }
         }
-        if (player is null) { EndFlight("no_hunter"); return; }
+        if (player is null) { EndFreecam("no_hunter"); EndFlight("no_hunter"); return; }
+        if (camKey) { if (_freecam is not null) EndFreecam("key"); else BeginFreecam(player); }
         if (flyKey) { if (_flight.Active) EndFlight("key"); else BeginFlight(player); }
         if (nextKey) NextTarget(player);
-        if (tpKey) TeleportToTarget(player);
+        if (tpKey) { if (_freecam is { } cam) { MoveHunter(player, cam.Eye); Say("Hunter moved to the camera."); } else TeleportToTarget(player); }
         if (saveKey) { _saved = player.Position; Say("Position saved."); }
         if (returnKey)
         {
             if (_saved is { } saved) { MoveHunter(player, saved); Say("Back to the saved position."); }
             else Say("No saved position (Ctrl+K saves one).");
         }
-        UpdateFlight(player, delta, focused && !ctrl);
+        UpdateFreecam(player, delta, focused && !ctrl);
+        UpdateFlight(player, delta, focused && !ctrl && _freecam is null);
     }
 
     // ---- flight -------------------------------------------------------------
 
     private void BeginFlight(Player player)
     {
-        if (!player.Move || !(player.Health > 0) || !FlightRules.Finite(player.Position) || !CameraYaw(out var yaw) ||
+        if (!(player.Move || _heldPlayer == player.Instance) || !(player.Health > 0) || !FlightRules.Finite(player.Position) || !CameraYaw(out var yaw) ||
             !_flight.Begin(player.Position, new Vector3(MathF.Sin(yaw), 0, MathF.Cos(yaw))))
         { Say("Flight unavailable right now."); return; }
-        player.Move = false; // pauses the hunter's own update (input, gravity); restored by EndFlight
-        _flightPlayer = player.Instance;
+        HoldHunter(player);
         Say("Flight on: ZQSD move, F/V up/down, Shift faster.");
     }
 
     private void EndFlight(string reason)
     {
-        if (!_flight.Active && _flightPlayer == 0) return;
+        if (!_flight.Active) return;
         _flight.Reset();
-        try { if (CurrentPlayer() is { } player && player.Instance == _flightPlayer) player.Move = true; }
-        catch (Exception error) { Log.Error($"[HunterTools] Flight restore failed: {error.Message}"); }
-        _flightPlayer = 0;
+        ReleaseHunter();
         if (reason != "unload") Say("Flight off.");
+    }
+
+    // The hunter's own update (input, gravity) is paused while flying or in
+    // freecam, and resumed once neither needs it.
+    private void HoldHunter(Player player)
+    {
+        player.Move = false;
+        _heldPlayer = player.Instance;
+    }
+
+    private void ReleaseHunter()
+    {
+        if (_flight.Active || _freecam is not null || _heldPlayer == 0) return;
+        try { if (CurrentPlayer() is { } player && player.Instance == _heldPlayer) player.Move = true; }
+        catch (Exception error) { Log.Error($"[HunterTools] Hunter restore failed: {error.Message}"); }
+        _heldPlayer = 0;
     }
 
     private void UpdateFlight(Player player, float delta, bool input)
     {
         if (!_flight.Active) return;
-        if (player.Instance != _flightPlayer || !(player.Health > 0)) { EndFlight("hunter_changed"); return; }
+        if (player.Instance != _heldPlayer || !(player.Health > 0)) { EndFlight("hunter_changed"); return; }
         if (!(delta > 0)) return;
         var horizontal = input && CameraYaw(out var yaw)
             ? FlightRules.MoveDirection(yaw, Input.IsDown(Key.W), Input.IsDown(Key.S), Input.IsDown(Key.A), Input.IsDown(Key.D))
@@ -187,6 +204,7 @@ public sealed class Plugin : IPlugin
             $"Flight: {(_flight.Active ? "ON" : "off")}   Ctrl+F   (ZQSD, F/V, Shift)",
             $"Target: {(target is null ? "nearest" : $"{MonsterName(target)}, {Vector3.Distance(target.Position, player!.Position) / 100:0} m")}   Ctrl+N next, Ctrl+T go",
             $"Saved: {(_saved is null ? "none" : "yes")}   Ctrl+K save, Ctrl+L return",
+            _freecam is null ? "Freecam: off   Ctrl+C" : $"Freecam: ON   Ctrl+C   (mouse, ZQSD, F/V, Shift, wheel speed x{_freecamSpeed:0.##}; Ctrl+T moves the hunter here)",
         };
         if (_notice.Length > 0 && Stopwatch.GetTimestamp() < _noticeUntil) lines.Add(_notice);
         _lines = lines.ToArray();
