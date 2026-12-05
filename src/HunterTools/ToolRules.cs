@@ -1,0 +1,101 @@
+using System.Buffers.Binary;
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Numerics;
+
+namespace HunterTools;
+
+public enum ShapeKind { Sphere, Capsule, Obb, Box }
+
+// One collision shape as the game stores it (MtGeometry data at +0x10).
+// Obb keeps the raw 0x50 bytes (4x4 transform + extents) to hand to the
+// renderer unchanged.
+public sealed record Shape(ShapeKind Kind, Vector3 A, Vector3 B, float Radius, byte[]? Raw = null)
+{
+    public Vector3 Center => Kind == ShapeKind.Sphere || Kind == ShapeKind.Obb ? A : (A + B) / 2;
+}
+
+// Pure rules for the 0.3 tools (no engine calls), so tools/Checks covers them.
+public static class ToolRules
+{
+    public const int GeometryBytes = 0x50;
+    public const float MaxShapeSize = 10000;   // 100 m: anything larger is not a hitbox
+    public const float FarLimit = 10000;       // shapes farther than 100 m from their owner are not drawn
+
+    static float F(ReadOnlySpan<byte> data, int offset) => BinaryPrimitives.ReadSingleLittleEndian(data[offset..]);
+    static Vector3 V(ReadOnlySpan<byte> data, int offset) => new(F(data, offset), F(data, offset + 4), F(data, offset + 8));
+    static bool Size(float value) => float.IsFinite(value) && value > 0 && value <= MaxShapeSize;
+
+    // GeometryType values from SharpPluginLoader's MtGeometry: Sphere 5, Capsule 6, Aabb 7, Obb 8.
+    // Layouts from its MtTypes: MtSphere (center, radius at +0xC), MtCapsule (p1, p2 at +0x10,
+    // radius at +0x20), MtAabb (min, max at +0x10), MtObb (4x4 transform, extents at +0x40).
+    public static bool TryDecode(int type, ReadOnlySpan<byte> data, [NotNullWhen(true)] out Shape? shape)
+    {
+        shape = null;
+        if (data.Length < GeometryBytes) return false;
+        switch (type)
+        {
+            case 5:
+                { var c = V(data, 0); var r = F(data, 0xC); if (FlightRules.Finite(c) && Size(r)) shape = new(ShapeKind.Sphere, c, c, r); break; }
+            case 6:
+                {
+                    var a = V(data, 0); var b = V(data, 0x10); var r = F(data, 0x20);
+                    if (FlightRules.Finite(a) && FlightRules.Finite(b) && Size(r) && Vector3.Distance(a, b) <= MaxShapeSize) shape = new(ShapeKind.Capsule, a, b, r);
+                    break;
+                }
+            case 7:
+                {
+                    var min = V(data, 0); var max = V(data, 0x10); var size = max - min;
+                    if (FlightRules.Finite(min) && FlightRules.Finite(max) && size.X >= 0 && size.Y >= 0 && size.Z >= 0 && size.Length() <= MaxShapeSize)
+                        shape = new(ShapeKind.Box, min, max, 0);
+                    break;
+                }
+            case 8:
+                {
+                    for (int i = 0; i < 16; i++) if (!float.IsFinite(F(data, i * 4))) return false;
+                    var extents = V(data, 0x40);
+                    if (!Size(extents.X) || !Size(extents.Y) || !Size(extents.Z)) return false;
+                    var center = V(data, 0x30); // translation row of a row-major 4x4 (as Node.WorldMatrix)
+                    shape = new(ShapeKind.Obb, center, extents, 0, data[..GeometryBytes].ToArray());
+                    break;
+                }
+        }
+        return shape is not null;
+    }
+
+    public static bool NearOwner(Shape shape, Vector3 owner) =>
+        FlightRules.Finite(owner) && Vector3.Distance(shape.Center, owner) <= FarLimit;
+
+    // The 12 edges of an axis-aligned box.
+    public static IEnumerable<(Vector3 From, Vector3 To)> BoxEdges(Vector3 min, Vector3 max)
+    {
+        var c = new Vector3[8];
+        for (int i = 0; i < 8; i++) c[i] = new((i & 1) != 0 ? max.X : min.X, (i & 2) != 0 ? max.Y : min.Y, (i & 4) != 0 ? max.Z : min.Z);
+        for (int i = 0; i < 8; i++)
+            foreach (var bit in new[] { 1, 2, 4 })
+                if ((i & bit) == 0) yield return (c[i], c[i | bit]);
+    }
+
+    // Ctrl+H: halve the monster's current health, never below 1.
+    public static float Halve(float health) => float.IsFinite(health) && health > 1 ? MathF.Max(1, health / 2) : health;
+
+    // Menu slider: a percentage of max health, at least 1.
+    public static float HealthAt(float max, float percent) =>
+        float.IsFinite(max) && max > 0 && float.IsFinite(percent) ? MathF.Max(1, max * Math.Clamp(percent, 0, 100) / 100) : float.NaN;
+
+    // Ctrl+M: normal -> 1/2 -> 1/4 -> 1/10 -> normal.
+    public static readonly float[] SlowSteps = [1, .5f, .25f, .1f];
+    public static float NextSlow(float current)
+    {
+        int at = Array.FindIndex(SlowSteps, s => MathF.Abs(s - current) < .001f);
+        return SlowSteps[(at + 1) % SlowSteps.Length];
+    }
+    public static bool PlausibleSpeed(float speed) => float.IsFinite(speed) && speed > 0 && speed <= 10;
+
+    // Stamina component sanity: hunter health and stamina maxima are small positive numbers.
+    public static bool PlausibleVital(float max) => float.IsFinite(max) && max > 0 && max <= 1000;
+
+    // Game units are centimetres.
+    public static string FormatPosition(Vector3 p) =>
+        string.Create(CultureInfo.InvariantCulture, $"{p.X:0.0}, {p.Y:0.0}, {p.Z:0.0}");
+}

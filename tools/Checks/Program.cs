@@ -63,6 +63,37 @@ Require(MathF.Abs(eye.Y) < .001f && Vector3.Dot(eye, screenRight) > 149, "Freeca
 Require(Near(FlightRules.FreecamStep(Vector3.Zero, 0, 0, false, false, false, false, 1, 2, .1f), new Vector3(0, 300, 0)), "Freecam climb/speed");
 Require(FlightRules.FreecamStep(Vector3.Zero, 0, 0, true, false, false, false, 0, float.NaN, .1f) == Vector3.Zero, "Invalid freecam speed moved");
 
+// Hitbox shapes decoded from MtGeometry bytes.
+byte[] Geometry(params (int Offset, float Value)[] fields)
+{
+    var data = new byte[ToolRules.GeometryBytes];
+    foreach (var (offset, value) in fields) BitConverter.TryWriteBytes(data.AsSpan(offset), value);
+    return data;
+}
+Require(ToolRules.TryDecode(5, Geometry((0, 1), (4, 2), (8, 3), (0xC, 50)), out var sphere) && sphere!.Kind == ShapeKind.Sphere &&
+    sphere.A == new Vector3(1, 2, 3) && sphere.Radius == 50, "Sphere decode");
+Require(ToolRules.TryDecode(6, Geometry((0, 0), (0x10, 100), (0x20, 30)), out var capsule) && capsule!.Kind == ShapeKind.Capsule &&
+    capsule.B == new Vector3(100, 0, 0) && capsule.Radius == 30 && Near(capsule.Center, new Vector3(50, 0, 0)), "Capsule decode (second point at +0x10, radius at +0x20)");
+Require(ToolRules.TryDecode(7, Geometry((0, -1), (4, -1), (8, -1), (0x10, 1), (0x14, 1), (0x18, 1)), out var box) && box!.Kind == ShapeKind.Box, "Box decode");
+Require(!ToolRules.TryDecode(7, Geometry((0, 1), (0x10, -1)), out _), "Inverted box accepted");
+var obbBytes = Geometry((0, 1), (0x14, 1), (0x28, 1), (0x30, 7), (0x34, 8), (0x38, 9), (0x3C, 1), (0x40, 10), (0x44, 20), (0x48, 30));
+Require(ToolRules.TryDecode(8, obbBytes, out var obb) && obb!.Kind == ShapeKind.Obb && obb.Center == new Vector3(7, 8, 9) &&
+    obb.Raw!.Length == ToolRules.GeometryBytes, "Obb decode keeps the raw bytes and the translation row");
+Require(!ToolRules.TryDecode(5, Geometry((0xC, 0)), out _) && !ToolRules.TryDecode(5, Geometry((0, float.NaN), (0xC, 5)), out _) &&
+    !ToolRules.TryDecode(5, Geometry((0xC, 1e6f)), out _), "Bad sphere accepted");
+Require(!ToolRules.TryDecode(2, Geometry((0xC, 5)), out _) && !ToolRules.TryDecode(5, new byte[8], out _), "Unsupported type or short data accepted");
+Require(ToolRules.NearOwner(sphere!, new Vector3(0, 0, 9000)) && !ToolRules.NearOwner(sphere!, new Vector3(0, 0, 20000)), "Far filter");
+var edges = ToolRules.BoxEdges(-Vector3.One, Vector3.One).ToArray();
+Require(edges.Length == 12 && edges.All(e => MathF.Abs(Vector3.Distance(e.From, e.To) - 2) < .001f), "Box edges");
+
+// Monster health, speed, stamina, position text.
+Require(ToolRules.Halve(1000) == 500 && ToolRules.Halve(1.5f) == 1 && ToolRules.Halve(1) == 1 && float.IsNaN(ToolRules.Halve(float.NaN)), "Halve health");
+Require(ToolRules.HealthAt(4000, 25) == 1000 && ToolRules.HealthAt(4000, 0) == 1 && ToolRules.HealthAt(4000, 150) == 4000 && float.IsNaN(ToolRules.HealthAt(0, 50)), "Health percentage");
+Require(ToolRules.NextSlow(1) == .5f && ToolRules.NextSlow(.5f) == .25f && ToolRules.NextSlow(.25f) == .1f && ToolRules.NextSlow(.1f) == 1 && ToolRules.NextSlow(3) == 1, "Slow motion steps");
+Require(ToolRules.PlausibleSpeed(1) && !ToolRules.PlausibleSpeed(0) && !ToolRules.PlausibleSpeed(float.NaN) && !ToolRules.PlausibleSpeed(50), "Speed sanity");
+Require(ToolRules.PlausibleVital(150) && !ToolRules.PlausibleVital(0) && !ToolRules.PlausibleVital(1e9f) && !ToolRules.PlausibleVital(float.NaN), "Vital sanity");
+Require(ToolRules.FormatPosition(new Vector3(1234.56f, -7, 0.04f)) == "1234.6, -7.0, 0.0", "Position text");
+
 if (failures > 0) { Console.WriteLine($"{failures} check(s) failed."); return 1; }
-Console.WriteLine("PASS: flight directions, bounded turning, motor speeds and guards, teleport placement, freecam look, wheel speed and movement.");
+Console.WriteLine("PASS: flight directions, bounded turning, motor speeds and guards, teleport placement, freecam look, wheel speed and movement, hitbox decoding, health, speed, stamina and position rules.");
 return 0;

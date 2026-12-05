@@ -1,10 +1,11 @@
 # HunterTools
 
 Test cheats for your own hunter in Monster Hunter: World (PC, Iceborne game
-build 421810, SharpPluginLoader 2.0.0): godmode, free flight, freecam,
-teleport to a monster, and save/return position. Made to test our other mods
-(BeTheMonster, MonsterSpawner) without being knocked out or walking across
-the map.
+build 421810, SharpPluginLoader 2.0.0): godmode, infinite stamina, free
+flight, freecam, teleport, position readout and copy, monster freeze /
+health / kill, monster slow motion and hitbox display. Made to test our other
+mods (BeTheMonster, MonsterSpawner) without being knocked out or walking
+across the map. No monster info overlay on purpose: HunterPie does that.
 
 Everything is local. The game is not told about the flight or teleports, so
 in co-op other players may see your hunter jump around. Use it solo or with
@@ -22,6 +23,14 @@ friends who know.
 | **Ctrl+T** | Teleport next to the target monster (or the nearest one). In freecam: move your hunter to the camera |
 | **Ctrl+K** | Save your position |
 | **Ctrl+L** | Return to the saved position |
+| **Ctrl+P** | Copy your position (`x, y, z`, game units = cm) to the clipboard; in freecam, the camera's |
+| **Ctrl+E** | Infinite stamina on/off |
+| **Ctrl+J** | Freeze/unfreeze the target monster (Ctrl+N's, or the nearest) |
+| **Ctrl+H** | Halve the target monster's health (never below 1) |
+| **Ctrl+End** | Kill the target monster |
+| **Ctrl+M** | Monster speed: normal, x0.5, x0.25, x0.1 (all monsters) |
+| **Ctrl+B** | Hitboxes on/off: active collision shapes, monsters red, hunter blue |
+| **F9** | SharpPluginLoader's menu: HunterTools has a health slider (set the target to any %), freeze, kill, next target, speed, stamina, hitboxes and copy |
 
 The hotkeys use the physical keys, so they are the same on AZERTY and
 QWERTY. Turning flight off drops your hunter where it is.
@@ -48,6 +57,29 @@ QWERTY. Turning flight off drops your hunter where it is.
   another mod (BeTheMonster's direct control) holds the camera, and ends by
   itself if the game takes the camera back.
 - **Teleport**: 15 m from the monster on your side, 3 m up.
+- **Position** (`Plugin.Menu.cs`): the status window shows it; the copy goes
+  through ImGui's clipboard on the render thread.
+- **Infinite stamina** (`Plugin.cs`): stamina is set to its max every frame
+  in the hunter's vitals component (player+0x7630): stamina +0x12C, max
+  +0x130, from HunterPie's `MHWHudStructure` for this game build (the same
+  component holds health +0x64 / max +0x60, as in SharpPluginLoader). It
+  switches itself off if the max does not look like a stamina value.
+- **Monster controls** (`Plugin.Monsters.cs`): freeze is the SDK's
+  `Model.Frozen` (pauses all the monster's processing, animations included;
+  MonsterSpawner's pause, seen working in game). Health is the SDK's
+  `Monster.Health`; kill writes 0, which MonsterSpawner's co-op lab traces
+  show followed by the game's own death and destruction callbacks. Slow
+  motion multiplies the SDK's `Monster.Speed` (1.0 normal) on every monster
+  each frame and restores the original values when set back to normal, on
+  quest exit and on unload. Hunter speed is not changed.
+- **Hitboxes** (`Plugin.Hitboxes.cs`): the active nodes of each entity's
+  object-collision component (SDK `Entity.CollisionComponent`, +0x6A8, the
+  component a weapon registers its attack `.col` files on), read with
+  ReadProcessMemory on the game thread and drawn with SharpPluginLoader's
+  primitives (spheres, capsules, oriented boxes; boxes as lines), at most
+  256 per frame. This shows attack shapes while they are active, not the
+  parts you can hit. Shapes more than 100 m from their owner are counted as
+  "far" in the status line and not drawn.
 
 ## Build
 
@@ -72,8 +104,15 @@ projects used for reading; see `references.lock.json`.
 
 ## Status
 
-0.2.0, 2026-12-05: adds freecam. Built and offline-checked, not yet tried
-in game. In the BeTheMonster and MonsterSpawner profiles.
-Unknowns: whether the camera follows a hunter whose update is paused, and
-how the game reacts to a hunter standing in mid-air when flight ends
-(expected: it falls).
+0.3.0, 2026-12-05: adds position copy, infinite stamina, monster freeze /
+health / kill, monster slow motion, hitboxes and the F9 menu. Built and
+offline-checked, not yet tried in game (nor is 0.2.0). In the BeTheMonster
+and MonsterSpawner profiles.
+
+Unknowns to check in game:
+- hitboxes: whether the shapes are in world space (if the status line shows
+  "far" shapes and nothing is drawn, they are not), and whether a monster's
+  attack shapes live in this component at all;
+- whether `Monster.Speed` slows a monster's animations and movement;
+- whether killing a large monster this way ends a hunt quest normally;
+- whether the camera follows a hunter whose update is paused (flight).

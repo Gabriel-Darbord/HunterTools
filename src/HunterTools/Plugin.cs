@@ -5,12 +5,14 @@ using ImGuiNET;
 using SharpPluginLoader.Core;
 using SharpPluginLoader.Core.Entities;
 using SharpPluginLoader.Core.IO;
+using SharpPluginLoader.Core.Memory;
 using SharpPluginLoader.Core.MtTypes;
 
 namespace HunterTools;
 
-// Test tools for your own hunter: godmode, free flight, teleport to a monster,
-// save/return position. Local only: the game is not told about any of it, so
+// Test tools: godmode, free flight, freecam, teleport, position copy,
+// infinite stamina, monster freeze/health/kill, monster slow motion and
+// hitboxes. Local only: the game is not told about any of it, so
 // other players may see your hunter jump around. Everything is restored when
 // switched off, at quest/stage changes and on unload.
 public sealed partial class Plugin : IPlugin
@@ -19,11 +21,11 @@ public sealed partial class Plugin : IPlugin
     public string Author => "HunterTools";
     private static readonly string Title = $"HunterTools {typeof(Plugin).Assembly.GetName().Version!.ToString(3)}";
 
-    private const int VkControl = 0x11, VkInsert = 0x2D;
+    private const int VkControl = 0x11, VkInsert = 0x2D, VkEnd = 0x23;
     private readonly object _gate = new();
     private HealthGuard? _guard;
     private string _guardError = "";
-    private bool _godmode, _visible = true;
+    private bool _godmode, _visible = true, _stamina;
 
     private readonly FlightMotor _flight = new();
     private nint _heldPlayer;        // hunter whose update we paused (flight or freecam)
@@ -52,6 +54,8 @@ public sealed partial class Plugin : IPlugin
         {
             EndFreecam("unload");
             EndFlight("unload");
+            try { RestoreMonsters(); } catch (Exception error) { Log.Error($"[HunterTools] Monster restore failed: {error.Message}"); }
+            _shapes = [];
             _guard?.Dispose(); _guard = null;
         }
     }
@@ -74,13 +78,17 @@ public sealed partial class Plugin : IPlugin
         }
     }
 
+    public void OnQuestLeave(int questId) { lock (_gate) { _frozen.Clear(); _speeds.Clear(); _target = 0; } }
+
     private void Update(float delta)
     {
         bool focused = GameHasFocus();
         bool ctrl = focused && Down(VkControl);
         if (Edge(VkInsert, focused)) _visible = !_visible;
         bool godKey = Edge('G', ctrl), flyKey = Edge('F', ctrl), nextKey = Edge('N', ctrl), tpKey = Edge('T', ctrl),
-            saveKey = Edge('K', ctrl), returnKey = Edge('L', ctrl), camKey = Edge('C', ctrl);
+            saveKey = Edge('K', ctrl), returnKey = Edge('L', ctrl), camKey = Edge('C', ctrl),
+            copyKey = Edge('P', ctrl), freezeKey = Edge('J', ctrl), halveKey = Edge('H', ctrl), killKey = Edge(VkEnd, ctrl),
+            slowKey = Edge('M', ctrl), staminaKey = Edge('E', ctrl), hitboxKey = Edge('B', ctrl);
 
         var player = CurrentPlayer();
         _guard?.Protect(_godmode && player is not null && TryReadPointer(player.Instance + 0x7630, out var health) ? health : 0);
@@ -90,7 +98,18 @@ public sealed partial class Plugin : IPlugin
             if (_guard is null) Say("Godmode unavailable: " + _guardError);
             else { _godmode = !_godmode; Say(_godmode ? "Godmode on." : "Godmode off."); }
         }
+        if (staminaKey) ToggleStamina();
+        if (hitboxKey) ToggleHitboxes();
+        if (slowKey) CycleSlow();
+        UpdateMonsters();
+        RunRequests(player);
+        CollectHitboxes(player);
         if (player is null) { EndFreecam("no_hunter"); EndFlight("no_hunter"); return; }
+        if (_stamina) RefillStamina(player);
+        if (copyKey) RequestCopy(player);
+        if (freezeKey) ToggleFreeze(player);
+        if (halveKey) SetTargetHealth(player, (health, _) => ToolRules.Halve(health), "halved");
+        if (killKey) KillTarget(player);
         if (camKey) { if (_freecam is not null) EndFreecam("key"); else BeginFreecam(player); }
         if (flyKey) { if (_flight.Active) EndFlight("key"); else BeginFlight(player); }
         if (nextKey) NextTarget(player);
@@ -103,6 +122,25 @@ public sealed partial class Plugin : IPlugin
         }
         UpdateFreecam(player, delta, focused && !ctrl);
         UpdateFlight(player, delta, focused && !ctrl && _freecam is null);
+    }
+
+    // ---- stamina --------------------------------------------------------------
+
+    // The hunter's vitals component (player+0x7630) holds health at +0x64 and
+    // max health at +0x60 (SharpPluginLoader's Player.Health), stamina at
+    // +0x12C and max stamina at +0x130 (HunterPie's MHWHudStructure, read at
+    // the same component for game build 421810). Stamina is set to its max
+    // every frame; both maxima are checked first.
+    private void ToggleStamina() { _stamina = !_stamina; Say(_stamina ? "Infinite stamina on." : "Infinite stamina off."); }
+
+    private void RefillStamina(Player player)
+    {
+        Span<byte> bytes = stackalloc byte[4];
+        if (!TryReadPointer(player.Instance + 0x7630, out var vitals) || !TryReadBytes(vitals + 0x60, bytes) ||
+            !ToolRules.PlausibleVital(BitConverter.ToSingle(bytes)) || !TryReadBytes(vitals + 0x130, bytes)) return;
+        var max = BitConverter.ToSingle(bytes);
+        if (!ToolRules.PlausibleVital(max)) { _stamina = false; Say("Infinite stamina off: stamina not found."); return; }
+        MemoryUtil.GetRef<float>(vitals + 0x12C) = max;
     }
 
     // ---- flight -------------------------------------------------------------
@@ -195,16 +233,25 @@ public sealed partial class Plugin : IPlugin
 
     private void Publish()
     {
-        if (!_visible) { _lines = []; return; }
         var player = CurrentPlayer();
+        PublishMenu(player);
+        if (!_visible) { _lines = []; return; }
         var target = player is null ? null : Monsters(player).FirstOrDefault(m => m.Instance == _target);
+        var shown = player is null ? null : target ?? TargetMonster(player);
+        float health = shown is null ? float.NaN : SafeHealth(shown) / shown.MaxHealth * 100;
         var lines = new List<string>
         {
+            player is null ? "Position: no hunter" : $"Position: {ToolRules.FormatPosition(player.Position)}   Ctrl+P copy{(_freecam is null ? "" : " (camera)")}",
             _guard is null ? "Godmode: unavailable" : $"Godmode: {(_godmode ? "ON" : "off")}   Ctrl+G",
             $"Flight: {(_flight.Active ? "ON" : "off")}   Ctrl+F   (ZQSD, F/V, Shift)",
             $"Target: {(target is null ? "nearest" : $"{MonsterName(target)}, {Vector3.Distance(target.Position, player!.Position) / 100:0} m")}   Ctrl+N next, Ctrl+T go",
             $"Saved: {(_saved is null ? "none" : "yes")}   Ctrl+K save, Ctrl+L return",
             _freecam is null ? "Freecam: off   Ctrl+C" : $"Freecam: ON   Ctrl+C   (mouse, ZQSD, F/V, Shift, wheel speed x{_freecamSpeed:0.##}; Ctrl+T moves the hunter here)",
+            $"Stamina: {(_stamina ? "INFINITE" : "normal")}   Ctrl+E",
+            shown is null ? "Monster: none" : $"Monster: {MonsterName(shown)}, {health:0}% health{(_frozen.ContainsKey(shown.Instance) ? ", FROZEN" : "")}   Ctrl+J freeze, Ctrl+H halve health, Ctrl+End kill",
+            $"Monster speed: {(_slow == 1 ? "normal" : $"x{_slow:0.##}")}   Ctrl+M",
+            _hitboxes ? $"Hitboxes: ON, {_hitboxStats}   Ctrl+B" : "Hitboxes: off   Ctrl+B",
+            "More in the F9 menu (health slider).",
         };
         if (_notice.Length > 0 && Stopwatch.GetTimestamp() < _noticeUntil) lines.Add(_notice);
         _lines = lines.ToArray();
@@ -212,6 +259,7 @@ public sealed partial class Plugin : IPlugin
 
     public void OnImGuiFreeRender()
     {
+        if (_clipboard is { } text) { _clipboard = null; ImGui.SetClipboardText(text); }
         var lines = _lines;
         if (lines.Length == 0) return;
         ImGui.SetNextWindowPos(new Vector2(16, 16), ImGuiCond.FirstUseEver);
