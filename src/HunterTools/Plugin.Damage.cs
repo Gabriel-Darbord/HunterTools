@@ -1,0 +1,179 @@
+using System.Diagnostics;
+using SharpPluginLoader.Core;
+using SharpPluginLoader.Core.Components;
+using SharpPluginLoader.Core.Entities;
+using SharpPluginLoader.Core.Memory;
+using SharpPluginLoader.Core.Resources;
+using SharpPluginLoader.Core.Resources.Collision;
+
+namespace HunterTools;
+
+// Damage tweaks (0.7.0): multipliers on the attack data of every hit, yours and
+// the monsters'. Each hit the game can deal is an AttackParam in an attack
+// resource (.atk) reached from an entity's collision component; the resource
+// says whose hits it holds (AttackParamType Player/PlayerShell or
+// Monster/MonsterShell). SharpPluginLoader 2.0.0 names the fields:
+//   +0x20 Attack (the move's damage value), +0x24 FixedAttack, +0x28 PartBreakRate,
+//   +0x38 ElementType, +0x44 AttackAttrDamage (element value of the hit),
+//   +0x50..+0x74 status buildup (poison, deadly poison, paralysis, sleep, blast,
+//   blastblight, stun, exhaust, bleed, effluvia).
+// Reached through SPL's own layout: entity+0x6A8 collision component (Entity.
+// CollisionComponent, also on weapons: Weapon.ObjCollisionComponent), its
+// resources at +0xD0 (ObjCollision), attack resource at +0xB8.
+// Resources are shared by every entity using them (all monsters of a species),
+// so the original values are kept per AttackParam and every write is
+// original x factor. A value that no longer equals our last write was changed
+// by the game (reloaded): it becomes the new original. Only params reached
+// from a live entity in this scan are touched; factors back to 1 restore them.
+public sealed partial class Plugin
+{
+    private static readonly int[] DamageFields =
+        [0x20, 0x24, 0x28, 0x44, 0x50, 0x54, 0x58, 0x5C, 0x60, 0x64, 0x68, 0x6C, 0x70, 0x74];
+    private const int ElementField = 0x38;
+    private enum Stat { Raw, Element, Status, Stun, PartBreak }
+
+    private static Stat FieldStat(int offset) => offset switch
+    {
+        0x20 or 0x24 => Stat.Raw, 0x28 => Stat.PartBreak, 0x44 => Stat.Element,
+        0x68 or 0x6C => Stat.Stun, _ => Stat.Status,
+    };
+
+    // [0..4] your hits, [5..9] monsters' hits on you; index = (int)Stat (+5).
+    private readonly float[] _damageFactors = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1];
+    private volatile int _elementOverride = -1;  // -1: the move's own element
+    private volatile bool _damageDirty;
+    private volatile string _damageStatus = "";
+    private long _damageNextScan;
+
+    private sealed class ParamState
+    {
+        public float[] Original = new float[DamageFields.Length], Written = new float[DamageFields.Length];
+        public uint ElementOriginal, ElementWritten;
+    }
+    private readonly Dictionary<nint, ParamState> _params = new();
+
+    private bool DamageChanged
+    {
+        get { for (int i = 0; i < _damageFactors.Length; i++) if (_damageFactors[i] != 1) return true; return _elementOverride >= 0; }
+    }
+
+    private void SetDamageFactor(bool incoming, Stat stat, float factor)
+    {
+        Volatile.Write(ref _damageFactors[(int)stat + (incoming ? 5 : 0)], ToolRules.DamageFactor(factor));
+        _damageDirty = true;
+    }
+
+    private void ResetDamage()
+    {
+        for (int i = 0; i < _damageFactors.Length; i++) Volatile.Write(ref _damageFactors[i], 1);
+        _elementOverride = -1;
+        _damageDirty = true;
+    }
+
+    private static IEnumerable<ObjCollision> Collisions(nint component)
+    {
+        if (component == 0) yield break;
+        foreach (var collision in new CollisionComponent(component).Collisions) yield return collision;
+    }
+
+    private static IEnumerable<(nint Component, bool Incoming)> DamageSources(Player? player)
+    {
+        if (player is not null)
+        {
+            yield return (MemoryUtil.Read<nint>(player.Instance + 0x6A8), false);
+            if (player.CurrentWeapon is { Instance: not 0 } weapon) yield return (MemoryUtil.Read<nint>(weapon.Instance + 0x6A8), false);
+        }
+        foreach (var monster in Monster.GetAllMonsters())
+            if (monster.Instance != 0) yield return (MemoryUtil.Read<nint>(monster.Instance + 0x6A8), true);
+    }
+
+    // Game thread: once a second, or at once after a slider moved.
+    private void UpdateDamage(Player? player)
+    {
+        var now = Stopwatch.GetTimestamp();
+        bool dirty = _damageDirty;
+        if (!dirty && now < _damageNextScan) return;
+        _damageNextScan = now + Stopwatch.Frequency;
+        _damageDirty = false;
+        if (!DamageChanged && _params.Count == 0) { _damageStatus = ""; return; }
+
+        int yours = 0, theirs = 0;
+        var seen = new HashSet<nint>();
+        foreach (var (component, incoming) in DamageSources(player))
+            foreach (var collision in Collisions(component))
+            {
+                var resource = collision.AttackParam;
+                if (resource is null || resource.Instance == 0) continue;
+                var type = resource.Type;
+                bool monsterHits = type is AttackParamType.Monster or AttackParamType.MonsterShell;
+                bool hunterHits = type is AttackParamType.Player or AttackParamType.PlayerShell;
+                if (!(incoming ? monsterHits : hunterHits)) continue;
+                var list = resource.AttackParams;
+                uint length = list.Length;
+                if (length > 4096) continue;
+                for (int i = 0; i < length; i++)
+                {
+                    var param = list[i];
+                    if (param is null || param.Instance == 0 || !seen.Add(param.Instance)) continue;
+                    if (ApplyDamage(param.Instance, incoming)) { if (incoming) theirs++; else yours++; }
+                }
+            }
+        // Params no longer reachable: forget them (their resource may be gone).
+        foreach (var gone in _params.Keys.Where(k => !seen.Contains(k)).ToArray()) _params.Remove(gone);
+        _damageStatus = DamageChanged ? $"{yours} of your hits, {theirs} monster hits adjusted" : "";
+    }
+
+    private bool ApplyDamage(nint param, bool incoming)
+    {
+        bool changed = DamageChanged;
+        var state = _params.GetValueOrDefault(param);
+        if (state is null)
+        {
+            if (!changed) return false;
+            state = new ParamState();
+            for (int f = 0; f < DamageFields.Length; f++)
+                state.Original[f] = state.Written[f] = float.NaN;
+            state.ElementOriginal = state.ElementWritten = uint.MaxValue;
+            _params[param] = state;
+        }
+        bool any = false;
+        for (int f = 0; f < DamageFields.Length; f++)
+        {
+            ref float value = ref MemoryUtil.GetRef<float>(param + DamageFields[f]);
+            if (value != state.Written[f]) state.Original[f] = value;   // new, or changed by the game
+            float factor = Volatile.Read(ref _damageFactors[(int)FieldStat(DamageFields[f]) + (incoming ? 5 : 0)]);
+            float wanted = ToolRules.ScaleDamage(state.Original[f], factor);
+            value = state.Written[f] = wanted;
+            any |= factor != 1;
+        }
+        ref uint element = ref MemoryUtil.GetRef<uint>(param + ElementField);
+        if (element != state.ElementWritten) state.ElementOriginal = element;
+        int forced = incoming ? -1 : _elementOverride;
+        element = state.ElementWritten = forced is >= 0 and <= 5 ? (uint)forced : state.ElementOriginal;
+        any |= forced >= 0;
+        if (!changed) _params.Remove(param);   // restored: stop tracking
+        return any;
+    }
+
+    private string DamageSummary()
+    {
+        var parts = new List<string>();
+        string[] names = ["raw", "element", "status", "stun", "breaks"];
+        for (int i = 0; i < 5; i++)
+        {
+            float mine = Volatile.Read(ref _damageFactors[i]), theirs = Volatile.Read(ref _damageFactors[i + 5]);
+            if (mine != 1) parts.Add($"{names[i]} x{mine:0.##}");
+            if (i < 4 && theirs != 1) parts.Add($"taken {names[i]} x{theirs:0.##}");
+        }
+        if (_elementOverride >= 0) parts.Add($"element {ElementChoices[_elementOverride + 1]}");
+        return string.Join(", ", parts);
+    }
+
+    private void RestoreDamage(Player? player)
+    {
+        ResetDamage();
+        try { _damageNextScan = 0; UpdateDamage(player); }
+        catch (Exception error) { Log.Error($"[HunterTools] Damage values not restored: {error.Message}"); }
+        _params.Clear();
+    }
+}

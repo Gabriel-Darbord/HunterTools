@@ -35,12 +35,14 @@ friends who know.
 | **Ctrl+U** | Bullet time on/off: every monster at x0.25, your hunter at normal speed |
 | **Ctrl+M** / **Ctrl+Shift+M** | All monsters one step slower / faster: x0.1, x0.25, x0.5, normal, x1.5, x2, x3 |
 | **Ctrl+B** | Hitboxes on/off: active collision shapes of monsters (red); your hunter's (blue) from the F9 menu |
-| **F9** | SharpPluginLoader's menu, HunterTools section: Hunter (copy, godmode, stamina), Monsters (health slider, freeze, kill, next target, freeze all, kill all, bullet time, speed, hitboxes), Saved positions (named, per map, Go/Delete; kept in `%APPDATA%\HunterTools\positions.json`), Monster weapons (experimental: shell, owner, aim, height, ahead, interval, fire, auto-fire), Mantles (no cooldown, never run out), Camera (experimental: field of view and distance), Window, open by default (show, key hints, background and text opacity, reset) |
+| **F9** | SharpPluginLoader's menu, HunterTools section: Hunter (copy, godmode, stamina), Monsters (health slider, freeze, kill, next target, freeze all, kill all, bullet time, speed, hitboxes), Saved positions (named, per map, Go/Delete; kept in `%APPDATA%\HunterTools\positions.json`), Damage (your hits: raw, element, status, stun, part breaking, element of every hit; monster hits on you: damage, element and blights, status, stun; right-click a slider resets it), Monster weapons (experimental: shell, owner, aim, height, ahead, interval, fire, auto-fire), Mantles (no cooldown, never run out), Camera (experimental: field of view and distance), Window, open by default (show, key hints, background and text opacity, reset) |
 
 The hotkeys use the physical keys, so they are the same on AZERTY and
 QWERTY. Turning flight off drops your hunter where it is.
 
 ## How it works
+
+Damage tweaks (0.7.0) scale the attack data of each hit rather than the hunter's stats: every hit the game can deal is an AttackParam in an attack resource reached from an entity's collision component (SharpPluginLoader 2.0.0's `CollisionComponent`, `ObjCollision.AttackParam`, `AttackParamResource`, whose type says whether it holds hunter or monster hits). Your hits come from your hunter's and your weapon's collision; monster hits from every monster present. Fields: Attack and FixedAttack (raw), AttackAttrDamage (element), status buildup (+0x50..+0x74), stun and exhaust, PartBreakRate, ElementType. Resources are shared (all monsters of a species), so originals are kept per hit and every write is original x factor; values the game reloads become the new originals; factors back to 1 and unload restore them. Scanned once a second and at once after a change. Not covered: your status-screen numbers themselves (weapon attack, defense, resistances, skills): no verified source gives their place in memory for this game build. Monster projectiles whose attack data lives only in their shell files may not be scaled.
 
 Monster weapons (0.6.0, experimental) make the target monster fire the shells of the weapon your hunter holds: gunlance shells and Wyvern's Fire, bowgun ammo, bow arrows, phial bursts, whatever that weapon's shell list (`.shll`) holds. Melee swings are not shells and cannot be borrowed this way. Everything goes through SharpPluginLoader 2.0.0's own API: the list is found where SPL's `Player.CreateShell` looks (melee weapons: weapon+0x1D90; bow and bowguns: the hunter's shll array, entity+0x56E8), its type (rShellParamList), shell count and the shell itself are checked, then either **owner: monster** puts the list in a free slot of the monster's shll array (`Entity.RegisterShll`) and fires it with `Entity.CreateShell`, the call monsters use for their own projectiles, or **owner: you** fires it as your own shell from the monster (`Player.CreateShell`). The lists lent to monsters are taken back on unload. Origin: the monster's position raised by Height and pushed forward by Ahead; aim at your hunter's chest or straight ahead. Solo only.
 
@@ -129,6 +131,8 @@ First-time setup (both folders are git-ignored):
 projects used for reading; see `references.lock.json`.
 
 ## Status
+
+0.7.0, 2026-12-05: damage tweaks (F9 Damage section, status row). Not tried in game: check that x2 raw doubles your damage numbers, that damage taken x0 stops monster hits hurting, and which monster attacks (projectiles?) stay unchanged.
 
 0.6.0, 2026-12-05: monster weapons (Ctrl+O, Ctrl+Shift+O, F9 section, status row). Not tried in game. The questions: does a hunter shell owned by a monster spawn at all, and does it hurt you (owner: monster)? With owner: you it should behave like your own shot, hitting monsters. If the game crashes on Ctrl+O with owner: monster, say which weapon and shell number; owner: you is the fallback. The offsets come from SPL's source at commit c60337d, which matches the 2.0.0 Core we compile against for every member used (the build would fail otherwise), but the field offsets themselves are SPL's, not re-checked here.
 

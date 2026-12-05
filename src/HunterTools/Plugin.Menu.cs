@@ -41,6 +41,16 @@ public sealed partial class Plugin
         Say($"Copied {(_freecam is null ? "hunter" : "camera")} position: {text}");
     }
 
+    private static readonly string[] ElementChoices = ["the move's own", "none", "fire", "water", "ice", "thunder", "dragon"];
+
+    private void DamageSlider(bool incoming, Stat stat, string label)
+    {
+        float value = Volatile.Read(ref _damageFactors[(int)stat + (incoming ? 5 : 0)]);
+        ImGui.SetNextItemWidth(220);
+        if (ImGui.SliderFloat(label, ref value, 0, 5, "x%.2f")) SetDamageFactor(incoming, stat, MathF.Abs(value - 1) < .02f ? 1 : value);
+        if (ImGui.IsItemClicked(ImGuiMouseButton.Right)) SetDamageFactor(incoming, stat, 1);
+    }
+
     public void OnImGuiRender()
     {
         var menu = _menu;
@@ -110,6 +120,27 @@ public sealed partial class Plugin
             ImGui.SameLine();
             bool hunterHitboxes = _hunterHitboxes;
             if (ImGui.Checkbox("Include my hunter", ref hunterHitboxes)) _requests.Enqueue(_ => ToggleHunterHitboxes());
+        }
+
+        if (ImGui.CollapsingHeader("Damage##HunterTools"))
+        {
+            ImGui.TextColored(Dim, "Your hits");
+            DamageSlider(false, Stat.Raw, "Raw##out");
+            DamageSlider(false, Stat.Element, "Element##out");
+            DamageSlider(false, Stat.Status, "Status buildup##out");
+            DamageSlider(false, Stat.Stun, "Stun and exhaust##out");
+            DamageSlider(false, Stat.PartBreak, "Part breaking##out");
+            int element = _elementOverride + 1;
+            ImGui.SetNextItemWidth(220);
+            if (ImGui.Combo("Element of every hit##out", ref element, ElementChoices, ElementChoices.Length)) { _elementOverride = element - 1; _damageDirty = true; }
+            ImGui.TextColored(Dim, "Monster hits on you");
+            DamageSlider(true, Stat.Raw, "Damage taken##in");
+            DamageSlider(true, Stat.Element, "Element and blights taken##in");
+            DamageSlider(true, Stat.Status, "Status taken##in");
+            DamageSlider(true, Stat.Stun, "Stun taken##in");
+            if (ImGui.Button("Reset damage")) ResetDamage();
+            var status = _damageStatus;
+            if (status.Length > 0) { ImGui.SameLine(); ImGui.TextColored(Dim, status); }
         }
 
         if (ImGui.CollapsingHeader("Monster weapons (experimental)##HunterTools"))

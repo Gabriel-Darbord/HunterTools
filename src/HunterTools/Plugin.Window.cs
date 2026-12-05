@@ -88,6 +88,7 @@ public sealed partial class Plugin
             _noToolCooldown || _endlessTools
                 ? new("Mantles", (_noToolCooldown && _endlessTools ? "no cooldown, endless" : _noToolCooldown ? "no cooldown" : "endless") + (_toolStatus.Length > 0 ? $" ({_toolStatus})" : ""), Tone.On, "F9")
                 : new("Mantles", "normal", Tone.Off, "F9"),
+            DamageChanged ? new("Damage", DamageSummary(), Tone.Alert, "F9") : new("Damage", "normal", Tone.Off, "F9"),
             _fovFactor == 1 && _distanceFactor == 1 ? new("Camera", "normal", Tone.Off, "F9")
                 : new("Camera", $"view {_fovFactor * 100:0}%, distance {_distanceFactor * 100:0}%", Tone.On, "F9"),
             new("MONSTERS", "", Tone.Off, "", true),

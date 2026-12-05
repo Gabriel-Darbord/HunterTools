@@ -58,6 +58,7 @@ public sealed partial class Plugin : IPlugin
             RestoreHunterSpeed();
             RestoreCamera();
             try { RestoreMonsters(); } catch (Exception error) { Log.Error($"[HunterTools] Monster restore failed: {error.Message}"); }
+            RestoreDamage(CurrentPlayer());
             try { ReturnShells(); } catch (Exception error) { Log.Error($"[HunterTools] Monster weapon lists not returned: {error.Message}"); }
             _shapes = [];
             _guard?.Dispose(); _guard = null;
@@ -99,7 +100,7 @@ public sealed partial class Plugin : IPlugin
         }
     }
 
-    public void OnQuestLeave(int questId) { lock (_gate) { _frozen.Clear(); _speeds.Clear(); _lent.Clear(); _weaponAuto = false; _target = 0; } }
+    public void OnQuestLeave(int questId) { lock (_gate) { _frozen.Clear(); _speeds.Clear(); _lent.Clear(); _params.Clear(); _weaponAuto = false; _target = 0; } }
 
     private void Update(float delta)
     {
@@ -133,6 +134,7 @@ public sealed partial class Plugin : IPlugin
         UpdateTools(player);
         UpdateMonsters();
         RunRequests(player);
+        UpdateDamage(player);
         CollectHitboxes(player);
         if (player is null) { EndFreecam("no_hunter"); EndFlight("no_hunter"); return; }
         if (_stamina) RefillStamina(player);

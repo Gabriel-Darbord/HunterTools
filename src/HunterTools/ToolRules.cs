@@ -186,6 +186,16 @@ public static class ToolRules
     public static bool PlausibleToolTime(float left, float full) =>
         float.IsFinite(left) && float.IsFinite(full) && full >= 1 && full <= 3600 && left >= 0 && left <= full + .01f;
 
+    // Damage tweaks: factor 0 (no damage) to 10, anything else back to 1.
+    public const float MaxDamageFactor = 10;
+    public static float DamageFactor(float factor) => float.IsFinite(factor) ? Math.Clamp(factor, 0, MaxDamageFactor) : 1;
+    public static float ScaleDamage(float original, float factor)
+    {
+        if (!float.IsFinite(original)) return original;
+        var scaled = original * DamageFactor(factor);
+        return float.IsFinite(scaled) ? scaled : original;
+    }
+
     // Camera: factors on the game's own field of view and distance.
     public const float MinFovFactor = .5f, MaxFovFactor = 1.6f, MinDistanceFactor = .5f, MaxDistanceFactor = 2.5f;
     public static bool PlausibleFov(float radians) => float.IsFinite(radians) && radians > .05f && radians < 3f;
