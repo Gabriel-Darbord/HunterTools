@@ -47,7 +47,7 @@ public sealed partial class Plugin
     {
         float value = Volatile.Read(ref _damageFactors[(int)stat + (incoming ? 5 : 0)]);
         ImGui.SetNextItemWidth(220);
-        if (ImGui.SliderFloat(label, ref value, 0, 5, "x%.2f")) SetDamageFactor(incoming, stat, MathF.Abs(value - 1) < .02f ? 1 : value);
+        if (ImGui.SliderFloat(label, ref value, 0, ToolRules.MaxDamageFactor, "x%.2f", ImGuiSliderFlags.Logarithmic)) SetDamageFactor(incoming, stat, MathF.Abs(value - 1) < .02f ? 1 : value);
         if (ImGui.IsItemClicked(ImGuiMouseButton.Right)) SetDamageFactor(incoming, stat, 1);
     }
 

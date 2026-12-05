@@ -132,6 +132,8 @@ projects used for reading; see `references.lock.json`.
 
 ## Status
 
+0.7.1, 2026-12-05: damage sliders go from x0 to x100 (logarithmic, so x0.5 to x2 stays easy to set; Ctrl+click a slider to type a value).
+
 0.7.0, 2026-12-05: damage tweaks (F9 Damage section, status row). Not tried in game: check that x2 raw doubles your damage numbers, that damage taken x0 stops monster hits hurting, and which monster attacks (projectiles?) stay unchanged.
 
 0.6.0, 2026-12-05: monster weapons (Ctrl+O, Ctrl+Shift+O, F9 section, status row). Not tried in game. The questions: does a hunter shell owned by a monster spawn at all, and does it hurt you (owner: monster)? With owner: you it should behave like your own shot, hitting monsters. If the game crashes on Ctrl+O with owner: monster, say which weapon and shell number; owner: you is the fallback. The offsets come from SPL's source at commit c60337d, which matches the 2.0.0 Core we compile against for every member used (the build would fail otherwise), but the field offsets themselves are SPL's, not re-checked here.
