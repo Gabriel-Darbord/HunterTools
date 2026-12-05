@@ -97,6 +97,8 @@ public sealed partial class Plugin
                 : _frozen.ContainsKey(shown.Instance) ? new("Monster", $"{MonsterName(shown)}, {health:0}%, FROZEN", Tone.Alert, "Ctrl+J freeze  Ctrl+H half  Ctrl+End kill  (+Shift: all)")
                 : new("Monster", $"{MonsterName(shown)}, {health:0}%", Tone.Value, "Ctrl+J freeze  Ctrl+H half  Ctrl+End kill  (+Shift: all)"),
             new("Speed", _monsterSpeed == 1 ? "normal" : BulletTime ? "BULLET TIME x0.25" : $"x{_monsterSpeed:0.##}", _monsterSpeed == 1 ? Tone.Off : Tone.Alert, "Ctrl+M slower  +Shift faster  Ctrl+U bullet time"),
+            _weaponAuto ? new("Weapon", $"auto-fire shell {_weaponShell} every {_weaponInterval:0.#} s", Tone.Alert, "Ctrl+O fire  +Shift auto")
+                : new("Weapon", _weaponShellCount > 0 ? $"shell {_weaponShell} of {_weaponShellCount}" : "no shells", Tone.Off, "Ctrl+O fire  +Shift auto"),
             Toggle("Hitboxes", _hitboxes, "Ctrl+B", _hitboxes ? _hitboxStats : "ON"),
             new("Frame", $"{_frameMs:0.0} ms  ({(_frameMs > 0 ? 1000 / _frameMs : 0):0} fps), tools {_toolsMs:0.00} ms",
                 _frameMs > 34 ? Tone.Alert : Tone.Off, ""),

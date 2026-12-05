@@ -112,6 +112,42 @@ public sealed partial class Plugin
             if (ImGui.Checkbox("Include my hunter", ref hunterHitboxes)) _requests.Enqueue(_ => ToggleHunterHitboxes());
         }
 
+        if (ImGui.CollapsingHeader("Monster weapons (experimental)##HunterTools"))
+        {
+            ImGui.TextColored(Faint, "The target monster fires the shells of the weapon you hold. Solo only.");
+            int count = _weaponShellCount, shell = _weaponShell;
+            if (count <= 0) ImGui.TextColored(Faint, "Your weapon has no shell list (draw a gunlance, bowgun, bow, charge blade...).");
+            else
+            {
+                ImGui.SetNextItemWidth(220);
+                if (ImGui.SliderInt("Shell##weapon", ref shell, 0, count - 1, $"%d of {count}")) _weaponShell = shell;
+            }
+            ImGui.TextColored(Dim, "Owner");
+            ImGui.SameLine();
+            if (ImGui.RadioButton("monster##weapon-owner", _weaponOwner == WeaponOwner.Monster)) _weaponOwner = WeaponOwner.Monster;
+            ImGui.SameLine();
+            if (ImGui.RadioButton("you##weapon-owner", _weaponOwner == WeaponOwner.Hunter)) _weaponOwner = WeaponOwner.Hunter;
+            ImGui.SameLine();
+            ImGui.TextColored(Dim, "  Aim");
+            ImGui.SameLine();
+            if (ImGui.RadioButton("at you##weapon-aim", _weaponAim == WeaponAim.AtHunter)) _weaponAim = WeaponAim.AtHunter;
+            ImGui.SameLine();
+            if (ImGui.RadioButton("ahead##weapon-aim", _weaponAim == WeaponAim.Ahead)) _weaponAim = WeaponAim.Ahead;
+            float height = _weaponHeight, ahead = _weaponAhead, interval = _weaponInterval;
+            ImGui.SetNextItemWidth(220);
+            if (ImGui.SliderFloat("Height##weapon", ref height, 0, 1000, "%.0f cm")) _weaponHeight = height;
+            ImGui.SetNextItemWidth(220);
+            if (ImGui.SliderFloat("Ahead##weapon", ref ahead, -500, 1500, "%.0f cm")) _weaponAhead = ahead;
+            ImGui.SetNextItemWidth(220);
+            if (ImGui.SliderFloat("Every##weapon", ref interval, .2f, 10, "%.1f s")) _weaponInterval = interval;
+            if (ImGui.Button("Fire once (Ctrl+O)")) _requests.Enqueue(FireWeaponSafely);
+            ImGui.SameLine();
+            bool auto = _weaponAuto;
+            if (ImGui.Checkbox("Auto-fire (Ctrl+Shift+O)", ref auto)) _requests.Enqueue(_ => ToggleWeaponAuto());
+            var status = _weaponStatus;
+            if (status.Length > 0) ImGui.TextColored(Dim, status);
+        }
+
         if (ImGui.CollapsingHeader("Saved positions##HunterTools"))
         {
             var positions = _mapPositions;

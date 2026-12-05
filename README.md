@@ -31,15 +31,18 @@ friends who know.
 | **Ctrl+H** | Halve the target monster's health (never below 1) |
 | **Ctrl+End** | Kill the target monster |
 | **Ctrl+Shift+J** / **Ctrl+Shift+End** | Freeze/unfreeze all monsters / kill all monsters |
+| **Ctrl+O** / **Ctrl+Shift+O** | Monster weapons (experimental): the target monster fires one shell of the weapon you hold / auto-fire on/off |
 | **Ctrl+U** | Bullet time on/off: every monster at x0.25, your hunter at normal speed |
 | **Ctrl+M** / **Ctrl+Shift+M** | All monsters one step slower / faster: x0.1, x0.25, x0.5, normal, x1.5, x2, x3 |
 | **Ctrl+B** | Hitboxes on/off: active collision shapes of monsters (red); your hunter's (blue) from the F9 menu |
-| **F9** | SharpPluginLoader's menu, HunterTools section: Hunter (copy, godmode, stamina), Monsters (health slider, freeze, kill, next target, freeze all, kill all, bullet time, speed, hitboxes), Saved positions (named, per map, Go/Delete; kept in `%APPDATA%\HunterTools\positions.json`), Mantles (no cooldown, never run out), Camera (experimental: field of view and distance), Window, open by default (show, key hints, background and text opacity, reset) |
+| **F9** | SharpPluginLoader's menu, HunterTools section: Hunter (copy, godmode, stamina), Monsters (health slider, freeze, kill, next target, freeze all, kill all, bullet time, speed, hitboxes), Saved positions (named, per map, Go/Delete; kept in `%APPDATA%\HunterTools\positions.json`), Monster weapons (experimental: shell, owner, aim, height, ahead, interval, fire, auto-fire), Mantles (no cooldown, never run out), Camera (experimental: field of view and distance), Window, open by default (show, key hints, background and text opacity, reset) |
 
 The hotkeys use the physical keys, so they are the same on AZERTY and
 QWERTY. Turning flight off drops your hunter where it is.
 
 ## How it works
+
+Monster weapons (0.6.0, experimental) make the target monster fire the shells of the weapon your hunter holds: gunlance shells and Wyvern's Fire, bowgun ammo, bow arrows, phial bursts, whatever that weapon's shell list (`.shll`) holds. Melee swings are not shells and cannot be borrowed this way. Everything goes through SharpPluginLoader 2.0.0's own API: the list is found where SPL's `Player.CreateShell` looks (melee weapons: weapon+0x1D90; bow and bowguns: the hunter's shll array, entity+0x56E8), its type (rShellParamList), shell count and the shell itself are checked, then either **owner: monster** puts the list in a free slot of the monster's shll array (`Entity.RegisterShll`) and fires it with `Entity.CreateShell`, the call monsters use for their own projectiles, or **owner: you** fires it as your own shell from the monster (`Player.CreateShell`). The lists lent to monsters are taken back on unload. Origin: the monster's position raised by Height and pushed forward by Ahead; aim at your hunter's chest or straight ahead. Solo only.
 
 Mantles (0.5.0) use HunterPie-legacy's layout for game build 421631 (Apache-2.0): equipped tool ids at `*(*(*(player+0xC0)+0x8)+0x78)+0x2E8+0x34/0x38`, per-tool float tables at `*(*(*(player+0x80)+0x80)+0x18)+0x460` (cooldown left +0x99C, full +0x9EC; time left +0xA8C, full +0xADC; index id*4). Each value is read safely and checked (full 1 s to 1 h, left between 0 and full) before any write; after two seconds of unexpected values the options turn themselves off.
 
@@ -126,6 +129,8 @@ First-time setup (both folders are git-ignored):
 projects used for reading; see `references.lock.json`.
 
 ## Status
+
+0.6.0, 2026-12-05: monster weapons (Ctrl+O, Ctrl+Shift+O, F9 section, status row). Not tried in game. The questions: does a hunter shell owned by a monster spawn at all, and does it hurt you (owner: monster)? With owner: you it should behave like your own shot, hitting monsters. If the game crashes on Ctrl+O with owner: monster, say which weapon and shell number; owner: you is the fallback. The offsets come from SPL's source at commit c60337d, which matches the 2.0.0 Core we compile against for every member used (the build would fail otherwise), but the field offsets themselves are SPL's, not re-checked here.
 
 0.5.0, 2026-12-05: named saved positions per map, bullet time (Ctrl+U), freeze/kill all (Ctrl+Shift+J/End), mantle cooldown and duration options, camera field of view and distance (experimental). The offline checks now fail the build when a check fails (before, they only printed FAIL). Nothing of 0.5.0 tried in game yet: watch whether mantles come back at once and stay on, whether the camera sliders change the view at all, and whether kill all ends a quest cleanly.
 

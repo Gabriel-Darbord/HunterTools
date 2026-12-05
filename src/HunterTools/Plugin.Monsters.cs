@@ -136,6 +136,6 @@ public sealed partial class Plugin
 
     public void OnMonsterDestroy(Monster monster)
     {
-        lock (_gate) { _frozen.Remove(monster.Instance); _speeds.Remove(monster.Instance); if (_target == monster.Instance) _target = 0; }
+        lock (_gate) { _frozen.Remove(monster.Instance); _speeds.Remove(monster.Instance); _lent.Remove(monster.Instance); if (_target == monster.Instance) _target = 0; }
     }
 }
