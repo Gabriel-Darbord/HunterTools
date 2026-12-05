@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using SharpPluginLoader.Core.Entities;
@@ -8,60 +10,89 @@ namespace HunterTools;
 
 // Hitbox display: the active nodes of each entity's object-collision
 // component (SharpPluginLoader's Entity.CollisionComponent, +0x6A8; the
-// component a weapon registers its attack .col files on). Every pointer is
-// read with ReadProcessMemory on the game thread (OnUpdate), so a node freed
-// mid-walk is skipped instead of crashing, and the shapes found are drawn in
-// OnRender with SharpPluginLoader's primitives.
+// component a weapon registers its attack .col files on). Memory is read with
+// ReadProcessMemory on the game thread (OnUpdate), so a node freed mid-walk is
+// skipped instead of crashing, and the shapes are drawn in OnRender with
+// SharpPluginLoader's primitives.
 // Layouts, all from the SharpPluginLoader 2.0.0 source:
 //   component +0x150 MtArray<Node> (length +0x8, data +0x18)
 //   node +0x50 MtArray<Geometry>, +0xB1 IsActive
 //   geometry +0x18 MtGeometry: type +0x8, shape data +0x10
-// Not yet seen in game: whether these shapes are in world space. Shapes more
-// than 100 m from their owner are counted as "far" and not drawn, so the
-// status line shows it if they are not.
+// Game test 2026-12-05 (Seliana): a sphere was drawn at the hunter's feet, so
+// the shapes are in world space. The hunter's own shapes are now off by
+// default (F9 menu). Each node and each geometry costs one read, the whole
+// scan is capped at MaxReads per frame, and its time is measured.
 public sealed partial class Plugin
 {
-    private const int MaxNodes = 128, MaxGeometries = 32, MaxPrimitives = 256;
+    private const int MaxNodes = 128, MaxGeometries = 32, MaxPrimitives = 256, MaxReads = 600;
+    private const int NodeBytes = 0xB8, GeometryHeaderBytes = 0x20, ShapeBytes = 0x10 + ToolRules.GeometryBytes;
     private static readonly Vector4 MonsterColor = new(1, .15f, .1f, .35f), HunterColor = new(.2f, .5f, 1, .35f);
 
-    private bool _hitboxes;
+    private bool _hitboxes, _hunterHitboxes;
     private volatile (Shape Shape, bool Hunter)[] _shapes = [];
     private string _hitboxStats = "";
+    private double _scanMs;
+
+    private sealed class ScanBudget { public int Reads; public bool Spent => Reads >= MaxReads; }
 
     private void ToggleHitboxes()
     {
         _hitboxes = !_hitboxes;
-        if (!_hitboxes) { _shapes = []; _hitboxStats = ""; }
-        Say(_hitboxes ? "Hitboxes on: active collision shapes, monsters red, hunter blue." : "Hitboxes off.");
+        if (!_hitboxes) { _shapes = []; _hitboxStats = ""; _scanMs = 0; }
+        Say(_hitboxes ? "Hitboxes on: active collision shapes of monsters (red)." : "Hitboxes off.");
+    }
+
+    private void ToggleHunterHitboxes()
+    {
+        _hunterHitboxes = !_hunterHitboxes;
+        Say(_hunterHitboxes ? "Hunter hitboxes shown (blue)." : "Hunter hitboxes hidden.");
     }
 
     private void CollectHitboxes(Player? player)
     {
         if (!_hitboxes) return;
+        var watch = Stopwatch.StartNew();
         var shapes = new List<(Shape, bool)>();
+        var budget = new ScanBudget();
         int active = 0, far = 0, other = 0;
         foreach (var monster in Monster.GetAllMonsters())
-            if (monster.Instance != 0) Collect(monster.Instance, monster.Position, false, shapes, ref active, ref far, ref other);
-        if (player is not null) Collect(player.Instance, player.Position, true, shapes, ref active, ref far, ref other);
+            if (monster.Instance != 0) Collect(monster.Instance, monster.Position, false, shapes, budget, ref active, ref far, ref other);
+        if (_hunterHitboxes && player is not null) Collect(player.Instance, player.Position, true, shapes, budget, ref active, ref far, ref other);
         _shapes = shapes.ToArray();
-        _hitboxStats = $"{shapes.Count} shapes in {active} active nodes" +
-            (far > 0 ? $", {far} far (not drawn)" : "") + (other > 0 ? $", {other} other types" : "");
+        _scanMs = watch.Elapsed.TotalMilliseconds;
+        _hitboxStats = $"{shapes.Count} shapes, {active} active nodes" +
+            (far > 0 ? $", {far} far" : "") + (other > 0 ? $", {other} other" : "") + (budget.Spent ? ", read cap hit" : "") + $", scan {_scanMs:0.0} ms";
     }
 
-    private static void Collect(nint entity, Vector3 owner, bool hunter, List<(Shape, bool)> shapes, ref int active, ref int far, ref int other)
+    private static void Collect(nint entity, Vector3 owner, bool hunter, List<(Shape, bool)> shapes, ScanBudget budget,
+        ref int active, ref int far, ref int other)
     {
-        if (!TryReadPointer(entity + 0x6A8, out var component) || !TryReadArray(component + 0x150, MaxNodes, out var nodes)) return;
-        Span<byte> flag = stackalloc byte[1], type = stackalloc byte[4];
-        var data = new byte[ToolRules.GeometryBytes];
-        foreach (var node in nodes)
+        budget.Reads += 2;
+        if (budget.Spent || !TryReadPointer(entity + 0x6A8, out var component) || !TryReadArray(component + 0x150, MaxNodes, out var nodes)) return;
+        Span<byte> node = stackalloc byte[NodeBytes], header = stackalloc byte[GeometryHeaderBytes];
+        var shape = new byte[ShapeBytes];
+        foreach (var address in nodes)
         {
-            if (!TryReadBytes(node + 0xB1, flag) || flag[0] == 0 || !TryReadArray(node + 0x50, MaxGeometries, out var geometries)) continue;
+            // One read gives IsActive (+0xB1) and the geometry array header (+0x50: length +0x8, data +0x18).
+            if (++budget.Reads > MaxReads || !TryReadBytes(address, node)) return;
+            if (node[0xB1] == 0) continue;
             active++;
-            foreach (var geometry in geometries)
+            var count = BinaryPrimitives.ReadUInt32LittleEndian(node[0x58..]);
+            var data = (nint)BinaryPrimitives.ReadInt64LittleEndian(node[0x68..]);
+            if (count == 0 || count > MaxGeometries || data == 0) continue;
+            var pointers = new byte[count * 8];
+            if (++budget.Reads > MaxReads || !TryReadBytes(data, pointers)) return;
+            foreach (var geometry in MemoryMarshal.Cast<byte, nint>(pointers))
             {
-                if (!TryReadPointer(geometry + 0x18, out var geom) || !TryReadBytes(geom + 0x8, type) || !TryReadBytes(geom + 0x10, data)) continue;
-                if (!ToolRules.TryDecode(BitConverter.ToInt32(type), data, out var shape)) { other++; continue; }
-                if (ToolRules.NearOwner(shape, owner)) shapes.Add((shape, hunter)); else far++;
+                // Geometry +0x18 -> MtGeometry; one read gives its type (+0x8) and shape data (+0x10).
+                if (geometry == 0) continue;
+                budget.Reads += 2;
+                if (budget.Spent) return;
+                if (!TryReadBytes(geometry, header)) continue;
+                var geom = (nint)BinaryPrimitives.ReadInt64LittleEndian(header[0x18..]);
+                if (geom == 0 || !TryReadBytes(geom, shape)) continue;
+                if (!ToolRules.TryDecode(BinaryPrimitives.ReadInt32LittleEndian(shape.AsSpan(0x8)), shape.AsSpan(0x10), out var decoded)) { other++; continue; }
+                if (ToolRules.NearOwner(decoded, owner)) shapes.Add((decoded, hunter)); else far++;
             }
         }
     }
@@ -70,11 +101,12 @@ public sealed partial class Plugin
     private static bool TryReadArray(nint array, int max, out nint[] items)
     {
         items = [];
-        Span<byte> length = stackalloc byte[4];
-        if (!TryReadBytes(array + 0x8, length)) return false;
-        var count = BitConverter.ToUInt32(length);
+        Span<byte> header = stackalloc byte[0x20];
+        if (!TryReadBytes(array, header)) return false;
+        var count = BinaryPrimitives.ReadUInt32LittleEndian(header[0x8..]);
         if (count == 0) return true;
-        if (count > max || !TryReadPointer(array + 0x18, out var data)) return false;
+        var data = (nint)BinaryPrimitives.ReadInt64LittleEndian(header[0x18..]);
+        if (count > max || data == 0) return false;
         var bytes = new byte[count * 8];
         if (!TryReadBytes(data, bytes)) return false;
         items = MemoryMarshal.Cast<byte, nint>(bytes).ToArray().Where(p => p != 0).ToArray();

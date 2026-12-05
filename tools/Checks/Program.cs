@@ -106,6 +106,8 @@ Require(bad.Background == 1 && bad.Content == ToolRules.MinContent && bad.X == 1
 var kept = ToolRules.Sanitize(new WindowSettings { Background = .4f, Content = .8f, X = 300, Y = 200 });
 Require(kept.Background == .4f && kept.Content == .8f && kept.X == 300 && kept.Y == 200, "Good settings kept");
 
+Require(ToolRules.Smooth(0, 16) == 16 && Math.Abs(ToolRules.Smooth(16, 26) - 17) < 1e-9 && ToolRules.Smooth(16, double.NaN) == 16 && ToolRules.Smooth(16, -1) == 16, "Frame-time smoothing");
+
 if (failures > 0) { Console.WriteLine($"{failures} check(s) failed."); return 1; }
 Console.WriteLine("PASS: flight directions, bounded turning, motor speeds and guards, teleport placement, freecam look, wheel speed and movement, hitbox decoding, health, speed, stamina and position rules, window opacity and settings.");
 return 0;

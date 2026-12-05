@@ -125,6 +125,10 @@ public static class ToolRules
         return s;
     }
 
+    // Exponential smoothing for the frame-time readout; the first sample is taken as is.
+    public static double Smooth(double previous, double sample) =>
+        !double.IsFinite(sample) || sample < 0 ? previous : previous <= 0 ? sample : previous * .9 + sample * .1;
+
     // Game units are centimetres.
     public static string FormatPosition(Vector3 p) =>
         string.Create(CultureInfo.InvariantCulture, $"{p.X:0.0}, {p.Y:0.0}, {p.Z:0.0}");

@@ -93,6 +93,9 @@ public sealed partial class Plugin
             }
             bool hitboxes = _hitboxes;
             if (ImGui.Checkbox("Hitboxes", ref hitboxes)) _requests.Enqueue(_ => ToggleHitboxes());
+            ImGui.SameLine();
+            bool hunterHitboxes = _hunterHitboxes;
+            if (ImGui.Checkbox("Include my hunter", ref hunterHitboxes)) _requests.Enqueue(_ => ToggleHunterHitboxes());
         }
 
         if (ImGui.CollapsingHeader("Status window##HunterTools"))

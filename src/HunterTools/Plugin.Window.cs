@@ -92,6 +92,8 @@ public sealed partial class Plugin
                 : new("Monster", $"{MonsterName(shown)}, {health:0}%", Tone.Value, "Ctrl+J freeze  Ctrl+H half  Ctrl+End kill"),
             new("Speed", _monsterSpeed == 1 ? "normal" : $"x{_monsterSpeed:0.##}", _monsterSpeed == 1 ? Tone.Off : Tone.Alert, "Ctrl+M slower  +Shift faster"),
             Toggle("Hitboxes", _hitboxes, "Ctrl+B", _hitboxes ? _hitboxStats : "ON"),
+            new("Frame", $"{_frameMs:0.0} ms  ({(_frameMs > 0 ? 1000 / _frameMs : 0):0} fps), tools {_toolsMs:0.00} ms",
+                _frameMs > 34 ? Tone.Alert : Tone.Off, ""),
         ];
     }
 

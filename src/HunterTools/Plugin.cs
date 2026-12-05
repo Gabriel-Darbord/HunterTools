@@ -28,7 +28,8 @@ public sealed partial class Plugin : IPlugin
     private bool _godmode, _visible = true, _stamina;
 
     private readonly FlightMotor _flight = new();
-    private nint _heldPlayer;        // hunter whose update we paused (flight or freecam)
+    private nint _heldPlayer;        // hunter whose update we paused (freecam)
+    private nint _flyingPlayer;      // hunter being flown
 
     private nint _target;            // selected monster (address used only as a lookup key)
     private Vector3? _saved;
@@ -62,8 +63,18 @@ public sealed partial class Plugin : IPlugin
 
     // ---- frame ------------------------------------------------------------
 
+    // Performance: wall time between game frames and this plugin's own cost
+    // per frame (smoothed), shown in the status window and written to the
+    // loader log every 10 s while hitboxes, freecam or flight are on, so a
+    // slowdown can be traced to this plugin or not.
+    private long _lastFrame, _lastPerfLog;
+    private double _frameMs, _toolsMs;
+
     public void OnUpdate(float deltaTime)
     {
+        var start = Stopwatch.GetTimestamp();
+        if (_lastFrame != 0) _frameMs = ToolRules.Smooth(_frameMs, Stopwatch.GetElapsedTime(_lastFrame, start).TotalMilliseconds);
+        _lastFrame = start;
         lock (_gate)
         {
             try { Update(deltaTime); }
@@ -75,6 +86,13 @@ public sealed partial class Plugin : IPlugin
                 Log.Error($"[HunterTools] {error}");
             }
             Publish();
+            _toolsMs = ToolRules.Smooth(_toolsMs, Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+            if ((_hitboxes || _freecam is not null || _flight.Active) && Stopwatch.GetElapsedTime(_lastPerfLog).TotalSeconds >= 10)
+            {
+                _lastPerfLog = Stopwatch.GetTimestamp();
+                Log.Info($"[HunterTools] perf: frame {_frameMs:0.0} ms, tools {_toolsMs:0.00} ms, hitboxes {(_hitboxes ? _hitboxStats : "off")}, " +
+                    $"freecam {(_freecam is null ? "off" : "on")}, flight {(_flight.Active ? "on" : "off")}");
+            }
         }
     }
 
@@ -148,12 +166,20 @@ public sealed partial class Plugin : IPlugin
 
     // ---- flight -------------------------------------------------------------
 
+    // 0.3.0 paused the hunter's update while flying: the position fields moved
+    // but the visible model and the camera did not (they are refreshed by that
+    // update; game test 2026-12-05). Now the hunter keeps updating and is put
+    // back on the flight path every frame, starting 1 m up so it is airborne
+    // (expect its falling pose) rather than walking on the ground.
+    private const float FlightLift = 100;
+
     private void BeginFlight(Player player)
     {
         if (!(player.Move || _heldPlayer == player.Instance) || !(player.Health > 0) || !FlightRules.Finite(player.Position) || !CameraYaw(out var yaw) ||
-            !_flight.Begin(player.Position, new Vector3(MathF.Sin(yaw), 0, MathF.Cos(yaw))))
+            !_flight.Begin(player.Position + Vector3.UnitY * FlightLift, new Vector3(MathF.Sin(yaw), 0, MathF.Cos(yaw))))
         { Say("Flight unavailable right now."); return; }
-        HoldHunter(player);
+        _flyingPlayer = player.Instance;
+        player.Teleport(_flight.Position);
         Say("Flight on: ZQSD move, F/V up/down, Shift faster.");
     }
 
@@ -161,12 +187,12 @@ public sealed partial class Plugin : IPlugin
     {
         if (!_flight.Active) return;
         _flight.Reset();
-        ReleaseHunter();
+        _flyingPlayer = 0;
         if (reason != "unload") Say("Flight off.");
     }
 
-    // The hunter's own update (input, gravity) is paused while flying or in
-    // freecam, and resumed once neither needs it.
+    // The hunter's own update (input, gravity) is paused in freecam, so the
+    // movement keys drive the camera only, and resumed when freecam ends.
     private void HoldHunter(Player player)
     {
         player.Move = false;
@@ -175,7 +201,7 @@ public sealed partial class Plugin : IPlugin
 
     private void ReleaseHunter()
     {
-        if (_flight.Active || _freecam is not null || _heldPlayer == 0) return;
+        if (_freecam is not null || _heldPlayer == 0) return;
         try { if (CurrentPlayer() is { } player && player.Instance == _heldPlayer) player.Move = true; }
         catch (Exception error) { Log.Error($"[HunterTools] Hunter restore failed: {error.Message}"); }
         _heldPlayer = 0;
@@ -184,7 +210,7 @@ public sealed partial class Plugin : IPlugin
     private void UpdateFlight(Player player, float delta, bool input)
     {
         if (!_flight.Active) return;
-        if (player.Instance != _heldPlayer || !(player.Health > 0)) { EndFlight("hunter_changed"); return; }
+        if (player.Instance != _flyingPlayer || !(player.Health > 0)) { EndFlight("hunter_changed"); return; }
         if (!(delta > 0)) return;
         var horizontal = input && CameraYaw(out var yaw)
             ? FlightRules.MoveDirection(yaw, Input.IsDown(Key.W), Input.IsDown(Key.S), Input.IsDown(Key.A), Input.IsDown(Key.D))

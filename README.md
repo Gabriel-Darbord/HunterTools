@@ -30,7 +30,7 @@ friends who know.
 | **Ctrl+H** | Halve the target monster's health (never below 1) |
 | **Ctrl+End** | Kill the target monster |
 | **Ctrl+M** / **Ctrl+Shift+M** | All monsters one step slower / faster: x0.1, x0.25, x0.5, normal, x1.5, x2, x3 |
-| **Ctrl+B** | Hitboxes on/off: active collision shapes, monsters red, hunter blue |
+| **Ctrl+B** | Hitboxes on/off: active collision shapes of monsters (red); your hunter's (blue) from the F9 menu |
 | **F9** | SharpPluginLoader's menu, HunterTools section: Hunter (copy, godmode, stamina), Monsters (health slider, freeze, kill, next target, speed, hitboxes), Status window (show, key hints, background and text opacity, reset) |
 
 The hotkeys use the physical keys, so they are the same on AZERTY and
@@ -51,11 +51,12 @@ QWERTY. Turning flight off drops your hunter where it is.
   (player+0x7630) is protected: damage is dropped, lowering writes keep the
   current value. Moved from BeTheMonster, which had it as a board checkbox
   until 1.33.
-- **Flight** (`FlightMotor.cs`, `Plugin.cs`): pauses the hunter's own update
-  (`Move = false`, so no input or gravity) and moves it every frame with the
-  SDK's `Teleport`, which writes both the model and the collision position.
-  `Move` is restored when flight ends, when the hunter changes (stage change)
-  and on unload. There is no collision: you can fly through walls.
+- **Flight** (`FlightMotor.cs`, `Plugin.cs`): lifts the hunter 1 m and puts
+  it back on the flight path every frame with the SDK's `Teleport` (model and
+  collision position), while its own update keeps running. 0.3.0 paused that
+  update instead: the position changed but the visible model and the camera
+  did not (game test 2026-12-05), because that update is what refreshes them.
+  Expect the falling pose while flying. No collision: you can fly through walls.
 - **Freecam** (`Plugin.Freecam.cs`): pauses the game camera's own update
   (`camera.Move = false`) and writes its eye and target every frame, the
   same mechanism as BeTheMonster's direct-control camera (its 1.32 trace
@@ -87,7 +88,12 @@ QWERTY. Turning flight off drops your hunter where it is.
   primitives (spheres, capsules, oriented boxes; boxes as lines), at most
   256 per frame. This shows attack shapes while they are active, not the
   parts you can hit. Shapes more than 100 m from their owner are counted as
-  "far" in the status line and not drawn.
+  "far" in the status line and not drawn. One read per node and per
+  geometry, at most 600 reads per frame; the status line shows the scan time.
+- **Frame readout**: the status window shows the frame time and this
+  plugin's own cost per frame; while hitboxes, freecam or flight are on, the
+  loader log (`SharpPluginLoader.log`) gets a `[HunterTools] perf:` line
+  every 10 s.
 
 ## Build
 
@@ -112,6 +118,16 @@ projects used for reading; see `references.lock.json`.
 
 ## Status
 
+0.3.1, 2026-12-05, after the first game test of 0.3.0:
+- flight moved the position but not the visible hunter or the camera: the
+  hunter's update now keeps running (see How it works);
+- hitboxes drew a sphere at the hunter's feet in Seliana (so shapes are in
+  world space); the hunter's own shapes are now off by default;
+- the game became very laggy during freecam with hitboxes on, and stayed so
+  for the few seconds before quitting. Cause not known: the hitbox scan is
+  now capped and timed, and the frame readout and perf log will show
+  whether this plugin is the cost.
+
 0.3.0, 2026-12-05: adds position copy, infinite stamina, monster freeze /
 health / kill, monster speed (slow, and fast since the same day), hitboxes
 and the F9 menu. Built and
@@ -119,10 +135,10 @@ offline-checked, not yet tried in game (nor is 0.2.0). In the BeTheMonster
 and MonsterSpawner profiles.
 
 Unknowns to check in game:
-- hitboxes: whether the shapes are in world space (if the status line shows
-  "far" shapes and nothing is drawn, they are not), and whether a monster's
-  attack shapes live in this component at all;
+- hitboxes: whether a monster's attack shapes live in this component;
+- the lag seen with freecam and hitboxes;
 - whether `Monster.Speed` changes a monster's animations and movement, and
   how its AI copes at x2-x3;
 - whether killing a large monster this way ends a hunt quest normally;
-- whether the camera follows a hunter whose update is paused (flight).
+- flight with the hunter's update running: its pose, and whether landing
+  or the game's own movement fights the flight path.
