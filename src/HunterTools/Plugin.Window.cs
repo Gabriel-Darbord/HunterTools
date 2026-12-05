@@ -84,14 +84,19 @@ public sealed partial class Plugin
             new("Speed", _hunterSpeed == 1 ? "normal" : $"x{_hunterSpeed:0.##}", _hunterSpeed == 1 ? Tone.Off : Tone.Alert, "Ctrl+R slower  +Shift faster"),
             Toggle("Flight", _flight.Active, "Ctrl+F  ZQSD  F/V  Shift"),
             Toggle("Freecam", _freecam is not null, "Ctrl+C  mouse  ZQSD  F/V  wheel", $"ON  x{_freecamSpeed:0.##}"),
-            new("Saved", _saved is null ? "none" : "yes", _saved is null ? Tone.Off : Tone.Value, "Ctrl+K save  Ctrl+L return"),
+            new("Saved", _saved is null ? "none" : "yes", _saved is null ? Tone.Off : Tone.Value, "Ctrl+K save  Ctrl+L return  F9 list"),
+            _noToolCooldown || _endlessTools
+                ? new("Mantles", (_noToolCooldown && _endlessTools ? "no cooldown, endless" : _noToolCooldown ? "no cooldown" : "endless") + (_toolStatus.Length > 0 ? $" ({_toolStatus})" : ""), Tone.On, "F9")
+                : new("Mantles", "normal", Tone.Off, "F9"),
+            _fovFactor == 1 && _distanceFactor == 1 ? new("Camera", "normal", Tone.Off, "F9")
+                : new("Camera", $"view {_fovFactor * 100:0}%, distance {_distanceFactor * 100:0}%", Tone.On, "F9"),
             new("MONSTERS", "", Tone.Off, "", true),
             target is null ? new("Target", "nearest", Tone.Off, "Ctrl+N next  Ctrl+T go")
                 : new("Target", $"{MonsterName(target)}, {Vector3.Distance(target.Position, player!.Position) / 100:0} m", Tone.Value, "Ctrl+N next  Ctrl+T go"),
             shown is null ? new("Monster", "none", Tone.Off, "")
-                : _frozen.ContainsKey(shown.Instance) ? new("Monster", $"{MonsterName(shown)}, {health:0}%, FROZEN", Tone.Alert, "Ctrl+J freeze  Ctrl+H half  Ctrl+End kill")
-                : new("Monster", $"{MonsterName(shown)}, {health:0}%", Tone.Value, "Ctrl+J freeze  Ctrl+H half  Ctrl+End kill"),
-            new("Speed", _monsterSpeed == 1 ? "normal" : $"x{_monsterSpeed:0.##}", _monsterSpeed == 1 ? Tone.Off : Tone.Alert, "Ctrl+M slower  +Shift faster"),
+                : _frozen.ContainsKey(shown.Instance) ? new("Monster", $"{MonsterName(shown)}, {health:0}%, FROZEN", Tone.Alert, "Ctrl+J freeze  Ctrl+H half  Ctrl+End kill  (+Shift: all)")
+                : new("Monster", $"{MonsterName(shown)}, {health:0}%", Tone.Value, "Ctrl+J freeze  Ctrl+H half  Ctrl+End kill  (+Shift: all)"),
+            new("Speed", _monsterSpeed == 1 ? "normal" : BulletTime ? "BULLET TIME x0.25" : $"x{_monsterSpeed:0.##}", _monsterSpeed == 1 ? Tone.Off : Tone.Alert, "Ctrl+M slower  +Shift faster  Ctrl+U bullet time"),
             Toggle("Hitboxes", _hitboxes, "Ctrl+B", _hitboxes ? _hitboxStats : "ON"),
             new("Frame", $"{_frameMs:0.0} ms  ({(_frameMs > 0 ? 1000 / _frameMs : 0):0} fps), tools {_toolsMs:0.00} ms",
                 _frameMs > 34 ? Tone.Alert : Tone.Off, ""),

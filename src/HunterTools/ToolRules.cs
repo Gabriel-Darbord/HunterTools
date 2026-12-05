@@ -169,7 +169,32 @@ public static class ToolRules
     private const string Cp1252High = "\u20AC\0\u201A\u0192\u201E\u2026\u2020\u2021\u02C6\u2030\u0160\u2039\u0152\0\u017D\0" +
         "\0\u2018\u2019\u201C\u201D\u2022\u2013\u2014\u02DC\u2122\u0161\u203A\u0153\0\u017E\u0178";
 
+    // Saved positions (record at the end of this file): finite, inside the game's coordinate range, short printable name.
+    public static bool ValidSavedPosition(SavedPosition? p) =>
+        p is not null && !string.IsNullOrWhiteSpace(p.Name) && p.Name.Length <= 40 &&
+        float.IsFinite(p.X) && float.IsFinite(p.Y) && float.IsFinite(p.Z) &&
+        MathF.Abs(p.X) < 1e6f && MathF.Abs(p.Y) < 1e6f && MathF.Abs(p.Z) < 1e6f;
+
+    public static string PositionName(string? name, int number)
+    {
+        var clean = new string((name ?? "").Where(c => !char.IsControl(c)).ToArray()).Trim();
+        if (clean.Length > 40) clean = clean[..40].TrimEnd();
+        return clean.Length > 0 ? clean : $"Position {number}";
+    }
+
+    // Mantle times: full between 1 s and 1 h, time left between 0 and full.
+    public static bool PlausibleToolTime(float left, float full) =>
+        float.IsFinite(left) && float.IsFinite(full) && full >= 1 && full <= 3600 && left >= 0 && left <= full + .01f;
+
+    // Camera: factors on the game's own field of view and distance.
+    public const float MinFovFactor = .5f, MaxFovFactor = 1.6f, MinDistanceFactor = .5f, MaxDistanceFactor = 2.5f;
+    public static bool PlausibleFov(float radians) => float.IsFinite(radians) && radians > .05f && radians < 3f;
+    public static float ScaleFov(float radians, float factor) => Math.Clamp(radians * factor, .17f, 2.6f);
+
     // Game units are centimetres.
     public static string FormatPosition(Vector3 p) =>
         string.Create(CultureInfo.InvariantCulture, $"{p.X:0.0}, {p.Y:0.0}, {p.Z:0.0}");
 }
+
+// A named hunter position on one map (Plugin.Positions.cs).
+public sealed record SavedPosition(string Name, float X, float Y, float Z);

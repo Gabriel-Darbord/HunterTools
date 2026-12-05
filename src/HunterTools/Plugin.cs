@@ -56,6 +56,7 @@ public sealed partial class Plugin : IPlugin
             EndFreecam("unload");
             EndFlight("unload");
             RestoreHunterSpeed();
+            RestoreCamera();
             try { RestoreMonsters(); } catch (Exception error) { Log.Error($"[HunterTools] Monster restore failed: {error.Message}"); }
             _shapes = [];
             _guard?.Dispose(); _guard = null;
@@ -110,7 +111,7 @@ public sealed partial class Plugin : IPlugin
         bool godKey = Edge('G', ctrl), flyKey = Edge('F', ctrl), nextKey = Edge('N', ctrl), tpKey = Edge('T', ctrl),
             saveKey = Edge('K', ctrl), returnKey = Edge('L', ctrl), camKey = Edge('C', ctrl),
             copyKey = Edge('P', ctrl), freezeKey = Edge('J', ctrl), halveKey = Edge('H', ctrl), killKey = Edge(VkEnd, ctrl),
-            speedKey = Edge('M', ctrl), staminaKey = Edge('E', ctrl), hitboxKey = Edge('B', ctrl), hunterSpeedKey = Edge('R', ctrl);
+            speedKey = Edge('M', ctrl), staminaKey = Edge('E', ctrl), hitboxKey = Edge('B', ctrl), hunterSpeedKey = Edge('R', ctrl), bulletKey = Edge('U', ctrl);
 
         var player = CurrentPlayer();
         _guard?.Protect(_godmode && player is not null && TryReadPointer(player.Instance + 0x7630, out var health) ? health : 0);
@@ -122,18 +123,22 @@ public sealed partial class Plugin : IPlugin
         }
         if (staminaKey) ToggleStamina();
         if (hitboxKey) ToggleHitboxes();
-        if (speedKey) StepMonsterSpeed(Down(VkShift) ? 1 : -1);
+        if (speedKey) { _bulletTimeBefore = null; StepMonsterSpeed(Down(VkShift) ? 1 : -1); }
+        if (bulletKey) ToggleBulletTime();
         if (hunterSpeedKey) StepHunterSpeed(Down(VkShift) ? 1 : -1);
         UpdateHunterSpeed(player);
+        UpdatePositions();
+        UpdateCamera();
+        UpdateTools(player);
         UpdateMonsters();
         RunRequests(player);
         CollectHitboxes(player);
         if (player is null) { EndFreecam("no_hunter"); EndFlight("no_hunter"); return; }
         if (_stamina) RefillStamina(player);
         if (copyKey) RequestCopy(player);
-        if (freezeKey) ToggleFreeze(player);
+        if (freezeKey) { if (shift) ToggleFreezeAll(player); else ToggleFreeze(player); }
         if (halveKey) SetTargetHealth(player, (health, _) => ToolRules.Halve(health), "halved");
-        if (killKey) KillTarget(player);
+        if (killKey) { if (shift) KillAll(player); else KillTarget(player); }
         if (camKey) { if (_freecam is not null) EndFreecam("key"); else BeginFreecam(player); }
         if (flyKey) { if (_flight.Active) EndFlight("key"); else BeginFlight(player); }
         if (nextKey) NextTarget(player);

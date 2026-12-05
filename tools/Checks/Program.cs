@@ -113,5 +113,10 @@ Require(ToolRules.RepairAnsiUtf8("Vaal Hazak Fl\u00C3\u00A9au", 1252) == "Vaal H
 Require(ToolRules.RepairAnsiUtf8("Rathalos", 1252) == "Rathalos" && ToolRules.RepairAnsiUtf8("Fl\u00E9au", 1252) == "Fl\u00E9au", "Plain and already-correct names kept");
 Require(ToolRules.RepairAnsiUtf8("\u00C5\u201C", 1252) == "\u0153" && ToolRules.RepairAnsiUtf8("\u00C3\u008F", 1252) == "\u00CF", "1252 high bytes and pass-through bytes");
 Require(ToolRules.RepairAnsiUtf8("\u0422\u0435", 1251) is not null, "Other code pages do not throw");
-Console.WriteLine("PASS: flight directions, bounded turning, motor speeds and guards, teleport placement, freecam look, wheel speed and movement, hitbox decoding, health, speed, stamina and position rules, window opacity and settings, accented monster names.");
+Require(ToolRules.PositionName("  ", 3) == "Position 3" && ToolRules.PositionName("Camp\tB", 1) == "CampB" && ToolRules.PositionName(new string('x', 60), 1).Length == 40, "Position names");
+Require(ToolRules.ValidSavedPosition(new SavedPosition("A", 1, 2, 3)) && !ToolRules.ValidSavedPosition(new SavedPosition("A", float.NaN, 0, 0)) && !ToolRules.ValidSavedPosition(new SavedPosition("", 0, 0, 0)), "Saved position validation");
+Require(ToolRules.PlausibleToolTime(0, 180) && ToolRules.PlausibleToolTime(90, 180) && !ToolRules.PlausibleToolTime(200, 180) && !ToolRules.PlausibleToolTime(0, 0) && !ToolRules.PlausibleToolTime(float.NaN, 180), "Mantle time plausibility");
+Require(ToolRules.PlausibleFov(1.2f) && !ToolRules.PlausibleFov(0) && MathF.Abs(ToolRules.ScaleFov(1.2f, 1.5f) - 1.8f) < 1e-4f && ToolRules.ScaleFov(2f, 1.6f) == 2.6f, "Camera field of view");
+if (failures > 0) { Console.WriteLine($"{failures} check(s) failed."); return 1; }
+Console.WriteLine("PASS: flight directions, bounded turning, motor speeds and guards, teleport placement, freecam look, wheel speed and movement, hitbox decoding, health, speed, stamina and position rules, window opacity and settings, accented monster names, saved positions, mantle times, camera field of view.");
 return 0;

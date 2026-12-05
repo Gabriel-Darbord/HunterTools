@@ -15,6 +15,7 @@ public sealed partial class Plugin
     private readonly ConcurrentQueue<Action<Player>> _requests = new();
     private float _healthPercent = 50;
     private volatile string? _clipboard;
+    private string _positionName = "";
 
     private void RunRequests(Player? player)
     {
@@ -90,19 +91,71 @@ public sealed partial class Plugin
                 ImGui.SameLine();
             }
             if (ImGui.Button("Next target")) _requests.Enqueue(NextTarget);
+            if (ImGui.Button("Freeze / unfreeze all")) _requests.Enqueue(ToggleFreezeAll);
+            ImGui.SameLine();
+            if (ImGui.Button("Kill all")) _requests.Enqueue(KillAll);
+            ImGui.SameLine();
+            bool bullet = BulletTime;
+            if (ImGui.Checkbox("Bullet time (Ctrl+U)", ref bullet)) _requests.Enqueue(_ => ToggleBulletTime());
 
             ImGui.TextColored(Dim, "Speed");
             foreach (var step in ToolRules.SpeedSteps)
             {
                 ImGui.SameLine();
                 var label = (step == 1 ? "normal" : $"x{step:0.##}") + "##monster-speed" + step;
-                if (ImGui.RadioButton(label, MathF.Abs(_monsterSpeed - step) < .001f)) _requests.Enqueue(_ => SetMonsterSpeed(step));
+                if (ImGui.RadioButton(label, MathF.Abs(_monsterSpeed - step) < .001f)) _requests.Enqueue(_ => { _bulletTimeBefore = null; SetMonsterSpeed(step); });
             }
             bool hitboxes = _hitboxes;
             if (ImGui.Checkbox("Hitboxes", ref hitboxes)) _requests.Enqueue(_ => ToggleHitboxes());
             ImGui.SameLine();
             bool hunterHitboxes = _hunterHitboxes;
             if (ImGui.Checkbox("Include my hunter", ref hunterHitboxes)) _requests.Enqueue(_ => ToggleHunterHitboxes());
+        }
+
+        if (ImGui.CollapsingHeader("Saved positions##HunterTools"))
+        {
+            var positions = _mapPositions;
+            if (_stage < 0) ImGui.TextColored(Faint, "No map.");
+            else
+            {
+                ImGui.SetNextItemWidth(220);
+                ImGui.InputTextWithHint("##position-name", "name (optional)", ref _positionName, 40);
+                ImGui.SameLine();
+                var name = _positionName;
+                if (ImGui.Button("Save here")) { _requests.Enqueue(player => SavePositionNamed(player, name)); _positionName = ""; }
+                if (positions.Length == 0) ImGui.TextColored(Faint, "No position saved on this map.");
+                for (int i = 0; i < positions.Length; i++)
+                {
+                    var index = i;
+                    if (ImGui.SmallButton($"Go##position{i}")) _requests.Enqueue(player => GoToPosition(player, index));
+                    ImGui.SameLine();
+                    if (ImGui.SmallButton($"Delete##position{i}")) _requests.Enqueue(_ => DeletePosition(index));
+                    ImGui.SameLine();
+                    ImGui.TextUnformatted(positions[i].Name);
+                }
+            }
+        }
+
+        if (ImGui.CollapsingHeader("Mantles##HunterTools"))
+        {
+            bool noCooldown = _noToolCooldown, endless = _endlessTools;
+            if (ImGui.Checkbox("No cooldown", ref noCooldown)) _requests.Enqueue(_ => ToggleToolCooldown());
+            ImGui.SameLine();
+            if (ImGui.Checkbox("Never run out", ref endless)) _requests.Enqueue(_ => ToggleEndlessTools());
+            var status = _toolStatus;
+            if (status.Length > 0) ImGui.TextColored(Dim, status);
+        }
+
+        if (ImGui.CollapsingHeader("Camera (experimental)##HunterTools"))
+        {
+            float fov = _fovFactor * 100, distance = _distanceFactor * 100;
+            ImGui.SetNextItemWidth(220);
+            bool changed = ImGui.SliderFloat("Field of view##camera", ref fov, ToolRules.MinFovFactor * 100, ToolRules.MaxFovFactor * 100, "%.0f%%");
+            ImGui.SetNextItemWidth(220);
+            changed |= ImGui.SliderFloat("Distance##camera", ref distance, ToolRules.MinDistanceFactor * 100, ToolRules.MaxDistanceFactor * 100, "%.0f%%");
+            if (changed) SetCameraFactors(MathF.Abs(fov - 100) < 1 ? 1 : fov / 100, MathF.Abs(distance - 100) < 1 ? 1 : distance / 100);
+            if (ImGui.Button("Reset camera")) SetCameraFactors(1, 1);
+            if (_freecam is not null) { ImGui.SameLine(); ImGui.TextColored(Faint, "paused during freecam"); }
         }
 
         if (ImGui.CollapsingHeader("Window##HunterTools", ImGuiTreeNodeFlags.DefaultOpen))

@@ -51,6 +51,45 @@ public sealed partial class Plugin
         Say($"Kill requested: {MonsterName(monster)} (health set to 0).");
     }
 
+    // Bullet time: every monster at x0.25 while you stay at your own speed;
+    // switching it off returns to the monster speed set before.
+    private float? _bulletTimeBefore;
+    private bool BulletTime => _bulletTimeBefore is not null;
+
+    private void ToggleBulletTime()
+    {
+        if (_bulletTimeBefore is { } before) { _bulletTimeBefore = null; SetMonsterSpeed(before); Say("Bullet time off."); }
+        else { _bulletTimeBefore = _monsterSpeed; SetMonsterSpeed(.25f); Say("Bullet time: monsters x0.25."); }
+    }
+
+    private void ToggleFreezeAll(Player player)
+    {
+        var monsters = Monsters(player);
+        if (monsters.Length == 0) { Say("No monster here."); return; }
+        if (monsters.All(m => _frozen.ContainsKey(m.Instance)))
+        {
+            foreach (var m in monsters) if (_frozen.Remove(m.Instance, out var before)) m.Frozen = before;
+            Say($"{monsters.Length} monsters unfrozen.");
+            return;
+        }
+        foreach (var m in monsters)
+            if (!_frozen.ContainsKey(m.Instance)) { _frozen[m.Instance] = m.Frozen; m.Frozen = true; }
+        Say($"{monsters.Length} monsters frozen.");
+    }
+
+    private void KillAll(Player player)
+    {
+        var monsters = Monsters(player);
+        if (monsters.Length == 0) { Say("No monster to kill."); return; }
+        foreach (var m in monsters)
+        {
+            if (_frozen.Remove(m.Instance, out var before)) m.Frozen = before; // a frozen monster cannot die
+            if (_speeds.Remove(m.Instance, out var speed)) m.Speed = speed;
+            m.Health = 0;
+        }
+        Say($"Kill requested for {monsters.Length} monsters (health set to 0).");
+    }
+
     private void StepMonsterSpeed(int direction) => SetMonsterSpeed(ToolRules.StepSpeed(_monsterSpeed, direction));
 
     private void SetMonsterSpeed(float factor)

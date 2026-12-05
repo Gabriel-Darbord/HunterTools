@@ -30,14 +30,20 @@ friends who know.
 | **Ctrl+J** | Freeze/unfreeze the target monster (Ctrl+N's, or the nearest) |
 | **Ctrl+H** | Halve the target monster's health (never below 1) |
 | **Ctrl+End** | Kill the target monster |
+| **Ctrl+Shift+J** / **Ctrl+Shift+End** | Freeze/unfreeze all monsters / kill all monsters |
+| **Ctrl+U** | Bullet time on/off: every monster at x0.25, your hunter at normal speed |
 | **Ctrl+M** / **Ctrl+Shift+M** | All monsters one step slower / faster: x0.1, x0.25, x0.5, normal, x1.5, x2, x3 |
 | **Ctrl+B** | Hitboxes on/off: active collision shapes of monsters (red); your hunter's (blue) from the F9 menu |
-| **F9** | SharpPluginLoader's menu, HunterTools section: Hunter (copy, godmode, stamina), Monsters (health slider, freeze, kill, next target, speed, hitboxes), Window, open by default (show, key hints, background and text opacity, reset) |
+| **F9** | SharpPluginLoader's menu, HunterTools section: Hunter (copy, godmode, stamina), Monsters (health slider, freeze, kill, next target, freeze all, kill all, bullet time, speed, hitboxes), Saved positions (named, per map, Go/Delete; kept in `%APPDATA%\HunterTools\positions.json`), Mantles (no cooldown, never run out), Camera (experimental: field of view and distance), Window, open by default (show, key hints, background and text opacity, reset) |
 
 The hotkeys use the physical keys, so they are the same on AZERTY and
 QWERTY. Turning flight off drops your hunter where it is.
 
 ## How it works
+
+Mantles (0.5.0) use HunterPie-legacy's layout for game build 421631 (Apache-2.0): equipped tool ids at `*(*(*(player+0xC0)+0x8)+0x78)+0x2E8+0x34/0x38`, per-tool float tables at `*(*(*(player+0x80)+0x80)+0x18)+0x460` (cooldown left +0x99C, full +0x9EC; time left +0xA8C, full +0xADC; index id*4). Each value is read safely and checked (full 1 s to 1 h, left between 0 and full) before any write; after two seconds of unexpected values the options turn themselves off.
+
+Camera (0.5.0, experimental) scales the main viewport camera's field of view (+0x144) and moves its eye along the target-to-eye line, every frame from OnUpdate; if the game draws before our write, nothing will show. Paused during freecam.
 
 Hunter speed (0.4.0) multiplies the playback speed of your hunter's body animation layer (player+0x468, speed at +0x11C). Movement follows the animation, so walking and running speed up with everything else (attacks, gathering). It is written from `OnEntityAnimationUpdate`, the point where SharpPluginLoader applies its own speed holds, right before the game's update; the TravelQuick reference mod (MIT) uses that hold on the same layer. A multiplier, not a fixed value, so hitstop and slow motions keep their shape; set back when turned off or on unload. While it is on, each new hunter action is logged once (set, id, name) so a later version can offer movement-only speed.
 
@@ -120,6 +126,8 @@ First-time setup (both folders are git-ignored):
 projects used for reading; see `references.lock.json`.
 
 ## Status
+
+0.5.0, 2026-12-05: named saved positions per map, bullet time (Ctrl+U), freeze/kill all (Ctrl+Shift+J/End), mantle cooldown and duration options, camera field of view and distance (experimental). The offline checks now fail the build when a check fails (before, they only printed FAIL). Nothing of 0.5.0 tried in game yet: watch whether mantles come back at once and stay on, whether the camera sliders change the view at all, and whether kill all ends a quest cleanly.
 
 0.4.0, 2026-12-05: hunter speed (Ctrl+R, F9 Hunter section, status window row). Not tried in game: watch whether running really covers ground faster and whether weapon motions behave; the log lines `hunter action at x...` are wanted for a movement-only option.
 
