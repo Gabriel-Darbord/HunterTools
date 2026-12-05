@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PlatformTarget>x64</PlatformTarget>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>HunterTools</AssemblyName>
+    <Version>0.1.0</Version>
+    <Deterministic>true</Deterministic>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="SharpPluginLoader.Core"><HintPath>../../vendor/spl-2.0.0/SharpPluginLoader.Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="ImGui.NET"><HintPath>../../vendor/spl-2.0.0/ImGui.NET.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Reloaded.Hooks"><HintPath>../../vendor/spl-2.0.0/Reloaded.Hooks.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Reloaded.Hooks.Definitions"><HintPath>../../vendor/spl-2.0.0/Reloaded.Hooks.Definitions.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

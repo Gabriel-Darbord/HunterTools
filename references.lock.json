@@ -1,0 +1,18 @@
+{
+  "note": "Read-only references cloned into reference/ (git-ignored). Nothing is copied from them into src/. Recreate with: git clone --depth 1 <url> reference/<name>, then check out the commit.",
+  "repositories": [
+    { "name": "SharpPluginLoader", "url": "https://github.com/Fexty12573/SharpPluginLoader", "commit": "c60337d", "use": "Plugin events, Model.Teleport/Position/Rotation, CameraSystem, Input, Hook API, Examples/" },
+    { "name": "TravelQuick", "url": "https://github.com/LoneWolfYamamoto/TravelQuick", "commit": "153ead8", "use": "Small SPL 2.0.0 player plugin: project layout, guarded writes, restore-on-unload discipline" },
+    { "name": "PickupAll", "url": "https://github.com/LoneWolfYamamoto/PickupAll", "commit": "c610063", "use": "Small SPL 2.0.0 player plugin: hotkeys and status overlay" },
+    { "name": "MHW-Overlay", "url": "https://github.com/Ohhvalvaa/MHW-Overlay", "commit": "cc16404", "use": "SPL ImGui overlay window" }
+  ],
+  "vendor": {
+    "note": "vendor/spl-2.0.0 holds compile-time references only (not shipped). SharpPluginLoader.Core.dll is the SPL 2.0.0 release Core; the other three are extracted from that release's Loader/Default.bin.",
+    "sha256": {
+      "SharpPluginLoader.Core.dll": "de764f893832e0e7b35e239ee20f3bcf14e1f8c9fd3e516a653a9d6ff20bb3c8",
+      "ImGui.NET.dll": "5c5629d17e9587f4166f1b22c54a76a3317df408fa7306f25e0fd5314e737d93",
+      "Reloaded.Hooks.dll": "7aa8c77120836a107ba74652b68eadd280746aceda3c0521d82fd488a250ab52",
+      "Reloaded.Hooks.Definitions.dll": "11dc86b9d2cfd485bf47623bee312dca1c14be8fa76c4651c8eaa145a8cd43e6"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+.tools/
+.dotnet-home/
+.nuget/
+vendor/
+reference/
+artifacts/
+**/bin/
+**/obj/
+*.user
+__pycache__/
