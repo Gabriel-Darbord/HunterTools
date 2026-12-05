@@ -118,6 +118,9 @@ projects used for reading; see `references.lock.json`.
 
 ## Status
 
+0.3.3, 2026-12-05: the status window has a close button (X), like the
+other mods' windows; it hides the window like Insert.
+
 0.3.2, 2026-12-05: the F9 section "Status window" is now "Window" and opens
 by default, like the matching sections of BeTheMonster 1.35 and
 MonsterSpawner 0.5.3. Otherwise as 0.3.1.

@@ -123,7 +123,9 @@ public sealed partial class Plugin
         ImGui.PushStyleColor(ImGuiCol.TitleBgActive, new Vector4(.24f, .15f, .07f, settings.Background));
         ImGui.PushStyleColor(ImGuiCol.Text, ValueColor);
 
-        if (ImGui.Begin(Title + "###HunterToolsStatus", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.AlwaysAutoResize |
+        // The title bar X hides the window like Insert (Insert or the F9 menu brings it back).
+        var open = true;
+        if (ImGui.Begin(Title + "###HunterToolsStatus", ref open, ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.AlwaysAutoResize |
             ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoSavedSettings))
         {
             if (ImGui.BeginTable("rows", settings.ShowKeys ? 3 : 2, ImGuiTableFlags.SizingFixedFit))
@@ -165,5 +167,6 @@ public sealed partial class Plugin
         ImGui.End();
         ImGui.PopStyleColor(5);
         ImGui.PopStyleVar(5);
+        if (!open) SetVisible(false);
     }
 }
