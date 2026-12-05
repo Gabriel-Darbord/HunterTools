@@ -98,10 +98,10 @@ public sealed partial class Plugin
             if (ImGui.Checkbox("Include my hunter", ref hunterHitboxes)) _requests.Enqueue(_ => ToggleHunterHitboxes());
         }
 
-        if (ImGui.CollapsingHeader("Status window##HunterTools"))
+        if (ImGui.CollapsingHeader("Window##HunterTools", ImGuiTreeNodeFlags.DefaultOpen))
         {
             bool visible = _visible, keys = settings.ShowKeys;
-            if (ImGui.Checkbox("Show (Insert)", ref visible)) SetVisible(visible);
+            if (ImGui.Checkbox("Show status window (Insert)", ref visible)) SetVisible(visible);
             ImGui.SameLine();
             if (ImGui.Checkbox("Key hints", ref keys)) { settings.ShowKeys = keys; SaveSettings(); }
             float background = settings.Background * 100, content = settings.Content * 100;

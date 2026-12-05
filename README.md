@@ -31,7 +31,7 @@ friends who know.
 | **Ctrl+End** | Kill the target monster |
 | **Ctrl+M** / **Ctrl+Shift+M** | All monsters one step slower / faster: x0.1, x0.25, x0.5, normal, x1.5, x2, x3 |
 | **Ctrl+B** | Hitboxes on/off: active collision shapes of monsters (red); your hunter's (blue) from the F9 menu |
-| **F9** | SharpPluginLoader's menu, HunterTools section: Hunter (copy, godmode, stamina), Monsters (health slider, freeze, kill, next target, speed, hitboxes), Status window (show, key hints, background and text opacity, reset) |
+| **F9** | SharpPluginLoader's menu, HunterTools section: Hunter (copy, godmode, stamina), Monsters (health slider, freeze, kill, next target, speed, hitboxes), Window, open by default (show, key hints, background and text opacity, reset) |
 
 The hotkeys use the physical keys, so they are the same on AZERTY and
 QWERTY. Turning flight off drops your hunter where it is.
@@ -117,6 +117,10 @@ First-time setup (both folders are git-ignored):
 projects used for reading; see `references.lock.json`.
 
 ## Status
+
+0.3.2, 2026-12-05: the F9 section "Status window" is now "Window" and opens
+by default, like the matching sections of BeTheMonster 1.35 and
+MonsterSpawner 0.5.3. Otherwise as 0.3.1.
 
 0.3.1, 2026-12-05, after the first game test of 0.3.0:
 - flight moved the position but not the visible hunter or the camera: the
