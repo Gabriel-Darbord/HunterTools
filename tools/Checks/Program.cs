@@ -96,6 +96,16 @@ Require(ToolRules.PlausibleSpeed(1) && !ToolRules.PlausibleSpeed(0) && !ToolRule
 Require(ToolRules.PlausibleVital(150) && !ToolRules.PlausibleVital(0) && !ToolRules.PlausibleVital(1e9f) && !ToolRules.PlausibleVital(float.NaN), "Vital sanity");
 Require(ToolRules.FormatPosition(new Vector3(1234.56f, -7, 0.04f)) == "1234.6, -7.0, 0.0", "Position text");
 
+// Status window opacity and saved settings.
+bool Tenth(float value, float expected) => MathF.Abs(value - expected) < .0001f;
+Require(Tenth(ToolRules.StepOpacity(.75f, 1, 0), .8f) && Tenth(ToolRules.StepOpacity(.75f, -1, 0), .7f) && Tenth(ToolRules.StepOpacity(.8f, 1, 0), .9f) &&
+    ToolRules.StepOpacity(1, 1, 0) == 1 && Tenth(ToolRules.StepOpacity(.1f, -1, 0), 0) && ToolRules.StepOpacity(0, -1, 0) == 0, "Background opacity steps");
+Require(ToolRules.StepOpacity(.3f, -1, ToolRules.MinContent) == ToolRules.MinContent && Tenth(ToolRules.StepOpacity(float.NaN, -1, 0), .9f), "Text opacity floor and bad value");
+var bad = ToolRules.Sanitize(new WindowSettings { Background = 5, Content = 0, X = float.NaN, Y = 50 });
+Require(bad.Background == 1 && bad.Content == ToolRules.MinContent && bad.X == 16 && bad.Y == 16, "Settings sanitized");
+var kept = ToolRules.Sanitize(new WindowSettings { Background = .4f, Content = .8f, X = 300, Y = 200 });
+Require(kept.Background == .4f && kept.Content == .8f && kept.X == 300 && kept.Y == 200, "Good settings kept");
+
 if (failures > 0) { Console.WriteLine($"{failures} check(s) failed."); return 1; }
-Console.WriteLine("PASS: flight directions, bounded turning, motor speeds and guards, teleport placement, freecam look, wheel speed and movement, hitbox decoding, health, speed, stamina and position rules.");
+Console.WriteLine("PASS: flight directions, bounded turning, motor speeds and guards, teleport placement, freecam look, wheel speed and movement, hitbox decoding, health, speed, stamina and position rules, window opacity and settings.");
 return 0;

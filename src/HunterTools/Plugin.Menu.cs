@@ -43,35 +43,78 @@ public sealed partial class Plugin
     public void OnImGuiRender()
     {
         var menu = _menu;
-        ImGui.TextUnformatted(menu.Position is { } p ? $"Position: {ToolRules.FormatPosition(p)}" : "Position: no hunter");
-        ImGui.SameLine();
-        if (ImGui.Button("Copy##position")) _requests.Enqueue(RequestCopy);
+        var settings = _settings;
+        ImGui.PushStyleColor(ImGuiCol.Header, new Vector4(.24f, .15f, .07f, 1));
+        ImGui.PushStyleColor(ImGuiCol.HeaderHovered, new Vector4(.34f, .21f, .09f, 1));
+        ImGui.PushStyleColor(ImGuiCol.HeaderActive, new Vector4(.44f, .27f, .11f, 1));
 
-        ImGui.Separator();
-        if (menu.Target.Length == 0) ImGui.TextUnformatted("No monster.");
-        else
+        if (ImGui.CollapsingHeader("Hunter##HunterTools", ImGuiTreeNodeFlags.DefaultOpen))
         {
-            ImGui.TextUnformatted($"Target: {menu.Target}, {menu.HealthPercent:0}% health{(menu.Frozen ? ", frozen" : "")}");
-            ImGui.SliderFloat("Health %", ref _healthPercent, 1, 100, "%.0f");
+            ImGui.TextColored(Dim, _freecam is null ? "Position" : "Camera");
             ImGui.SameLine();
-            var percent = _healthPercent;
-            if (ImGui.Button("Set")) _requests.Enqueue(player => SetTargetHealth(player, (_, max) => ToolRules.HealthAt(max, percent), "set"));
-            if (ImGui.Button(menu.Frozen ? "Unfreeze" : "Freeze")) _requests.Enqueue(ToggleFreeze);
+            ImGui.TextUnformatted(menu.Position is { } p ? ToolRules.FormatPosition(p) : "no hunter");
             ImGui.SameLine();
-            if (ImGui.Button("Kill")) _requests.Enqueue(KillTarget);
+            if (ImGui.SmallButton("Copy##position")) _requests.Enqueue(RequestCopy);
+            bool godmode = _godmode, stamina = _stamina;
+            if (_guard is not null)
+            {
+                if (ImGui.Checkbox("Godmode", ref godmode)) _requests.Enqueue(_ => { _godmode = !_godmode; Say(_godmode ? "Godmode on." : "Godmode off."); });
+                ImGui.SameLine();
+            }
+            if (ImGui.Checkbox("Infinite stamina", ref stamina)) _requests.Enqueue(_ => ToggleStamina());
         }
-        if (ImGui.Button("Next target")) _requests.Enqueue(NextTarget);
 
-        ImGui.Separator();
-        ImGui.TextUnformatted("Monster speed:");
-        foreach (var step in ToolRules.SpeedSteps)
+        if (ImGui.CollapsingHeader("Monsters##HunterTools", ImGuiTreeNodeFlags.DefaultOpen))
         {
-            ImGui.SameLine();
-            var label = step == 1 ? "normal" : $"x{step:0.##}";
-            if (ImGui.RadioButton(label, MathF.Abs(_monsterSpeed - step) < .001f)) _requests.Enqueue(_ => SetMonsterSpeed(step));
+            if (menu.Target.Length == 0) ImGui.TextColored(Faint, "No monster.");
+            else
+            {
+                ImGui.TextColored(Dim, "Target");
+                ImGui.SameLine();
+                ImGui.TextColored(menu.Frozen ? Accent : ValueColor, $"{menu.Target}, {menu.HealthPercent:0}%{(menu.Frozen ? ", frozen" : "")}");
+                ImGui.SetNextItemWidth(220);
+                ImGui.SliderFloat("##health", ref _healthPercent, 1, 100, "health %.0f%%");
+                ImGui.SameLine();
+                var percent = _healthPercent;
+                if (ImGui.Button("Set health")) _requests.Enqueue(player => SetTargetHealth(player, (_, max) => ToolRules.HealthAt(max, percent), "set"));
+                if (ImGui.Button(menu.Frozen ? "Unfreeze" : "Freeze")) _requests.Enqueue(ToggleFreeze);
+                ImGui.SameLine();
+                if (ImGui.Button("Kill")) _requests.Enqueue(KillTarget);
+                ImGui.SameLine();
+            }
+            if (ImGui.Button("Next target")) _requests.Enqueue(NextTarget);
+
+            ImGui.TextColored(Dim, "Speed");
+            foreach (var step in ToolRules.SpeedSteps)
+            {
+                ImGui.SameLine();
+                var label = step == 1 ? "normal" : $"x{step:0.##}";
+                if (ImGui.RadioButton(label, MathF.Abs(_monsterSpeed - step) < .001f)) _requests.Enqueue(_ => SetMonsterSpeed(step));
+            }
+            bool hitboxes = _hitboxes;
+            if (ImGui.Checkbox("Hitboxes", ref hitboxes)) _requests.Enqueue(_ => ToggleHitboxes());
         }
-        bool stamina = _stamina, hitboxes = _hitboxes;
-        if (ImGui.Checkbox("Infinite stamina", ref stamina)) _requests.Enqueue(_ => ToggleStamina());
-        if (ImGui.Checkbox("Hitboxes", ref hitboxes)) _requests.Enqueue(_ => ToggleHitboxes());
+
+        if (ImGui.CollapsingHeader("Status window##HunterTools"))
+        {
+            bool visible = _visible, keys = settings.ShowKeys;
+            if (ImGui.Checkbox("Show (Insert)", ref visible)) SetVisible(visible);
+            ImGui.SameLine();
+            if (ImGui.Checkbox("Key hints", ref keys)) { settings.ShowKeys = keys; SaveSettings(); }
+            float background = settings.Background * 100, content = settings.Content * 100;
+            ImGui.SetNextItemWidth(220);
+            if (ImGui.SliderFloat("Background##opacity", ref background, 0, 100, "%.0f%%")) settings.Background = background / 100;
+            if (ImGui.IsItemDeactivatedAfterEdit()) SaveSettings();
+            ImGui.SetNextItemWidth(220);
+            if (ImGui.SliderFloat("Text##opacity", ref content, ToolRules.MinContent * 100, 100, "%.0f%%")) settings.Content = content / 100;
+            if (ImGui.IsItemDeactivatedAfterEdit()) SaveSettings();
+            if (ImGui.Button("Reset look and position"))
+            {
+                _settings = new WindowSettings { Visible = _visible, ShowKeys = settings.ShowKeys };
+                _resetWindow = true;
+                SaveSettings();
+            }
+        }
+        ImGui.PopStyleColor(3);
     }
 }

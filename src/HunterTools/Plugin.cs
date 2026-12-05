@@ -21,7 +21,7 @@ public sealed partial class Plugin : IPlugin
     public string Author => "HunterTools";
     private static readonly string Title = $"HunterTools {typeof(Plugin).Assembly.GetName().Version!.ToString(3)}";
 
-    private const int VkShift = 0x10, VkControl = 0x11, VkInsert = 0x2D, VkEnd = 0x23;
+    private const int VkShift = 0x10, VkControl = 0x11, VkInsert = 0x2D, VkEnd = 0x23, VkPageUp = 0x21, VkPageDown = 0x22;
     private readonly object _gate = new();
     private HealthGuard? _guard;
     private string _guardError = "";
@@ -34,11 +34,11 @@ public sealed partial class Plugin : IPlugin
     private Vector3? _saved;
     private string _notice = "";
     private long _noticeUntil;
-    private volatile string[] _lines = [];
     private readonly Dictionary<int, bool> _keys = new();
 
     public void OnLoad()
     {
+        LoadSettings();
         try
         {
             var image = Process.GetCurrentProcess().MainModule!.BaseAddress;
@@ -84,7 +84,10 @@ public sealed partial class Plugin : IPlugin
     {
         bool focused = GameHasFocus();
         bool ctrl = focused && Down(VkControl);
-        if (Edge(VkInsert, focused)) _visible = !_visible;
+        if (Edge(VkInsert, focused)) SetVisible(!_visible);
+        bool shift = focused && Down(VkShift);
+        if (Edge(VkPageUp, ctrl)) StepOpacity(1, shift);
+        if (Edge(VkPageDown, ctrl)) StepOpacity(-1, shift);
         bool godKey = Edge('G', ctrl), flyKey = Edge('F', ctrl), nextKey = Edge('N', ctrl), tpKey = Edge('T', ctrl),
             saveKey = Edge('K', ctrl), returnKey = Edge('L', ctrl), camKey = Edge('C', ctrl),
             copyKey = Edge('P', ctrl), freezeKey = Edge('J', ctrl), halveKey = Edge('H', ctrl), killKey = Edge(VkEnd, ctrl),
@@ -227,47 +230,6 @@ public sealed partial class Plugin : IPlugin
         _target = target.Instance;
         MoveHunter(player, FlightRules.BesideTarget(player.Position, target.Position, target.Forward));
         Say($"Teleported to {MonsterName(target)}.");
-    }
-
-    // ---- status window ----------------------------------------------------------
-
-    private void Publish()
-    {
-        var player = CurrentPlayer();
-        PublishMenu(player);
-        if (!_visible) { _lines = []; return; }
-        var target = player is null ? null : Monsters(player).FirstOrDefault(m => m.Instance == _target);
-        var shown = player is null ? null : target ?? TargetMonster(player);
-        float health = shown is null ? float.NaN : SafeHealth(shown) / shown.MaxHealth * 100;
-        var lines = new List<string>
-        {
-            player is null ? "Position: no hunter" : $"Position: {ToolRules.FormatPosition(player.Position)}   Ctrl+P copy{(_freecam is null ? "" : " (camera)")}",
-            _guard is null ? "Godmode: unavailable" : $"Godmode: {(_godmode ? "ON" : "off")}   Ctrl+G",
-            $"Flight: {(_flight.Active ? "ON" : "off")}   Ctrl+F   (ZQSD, F/V, Shift)",
-            $"Target: {(target is null ? "nearest" : $"{MonsterName(target)}, {Vector3.Distance(target.Position, player!.Position) / 100:0} m")}   Ctrl+N next, Ctrl+T go",
-            $"Saved: {(_saved is null ? "none" : "yes")}   Ctrl+K save, Ctrl+L return",
-            _freecam is null ? "Freecam: off   Ctrl+C" : $"Freecam: ON   Ctrl+C   (mouse, ZQSD, F/V, Shift, wheel speed x{_freecamSpeed:0.##}; Ctrl+T moves the hunter here)",
-            $"Stamina: {(_stamina ? "INFINITE" : "normal")}   Ctrl+E",
-            shown is null ? "Monster: none" : $"Monster: {MonsterName(shown)}, {health:0}% health{(_frozen.ContainsKey(shown.Instance) ? ", FROZEN" : "")}   Ctrl+J freeze, Ctrl+H halve health, Ctrl+End kill",
-            $"Monster speed: {(_monsterSpeed == 1 ? "normal" : $"x{_monsterSpeed:0.##}")}   Ctrl+M slower, Ctrl+Shift+M faster",
-            _hitboxes ? $"Hitboxes: ON, {_hitboxStats}   Ctrl+B" : "Hitboxes: off   Ctrl+B",
-            "More in the F9 menu (health slider).",
-        };
-        if (_notice.Length > 0 && Stopwatch.GetTimestamp() < _noticeUntil) lines.Add(_notice);
-        _lines = lines.ToArray();
-    }
-
-    public void OnImGuiFreeRender()
-    {
-        if (_clipboard is { } text) { _clipboard = null; ImGui.SetClipboardText(text); }
-        var lines = _lines;
-        if (lines.Length == 0) return;
-        ImGui.SetNextWindowPos(new Vector2(16, 16), ImGuiCond.FirstUseEver);
-        ImGui.SetNextWindowBgAlpha(.75f);
-        if (ImGui.Begin(Title + "  (Insert hides)", ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.AlwaysAutoResize |
-            ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoSavedSettings))
-            foreach (var line in lines) ImGui.TextUnformatted(line);
-        ImGui.End();
     }
 
     // ---- helpers ----------------------------------------------------------------

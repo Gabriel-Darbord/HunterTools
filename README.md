@@ -15,7 +15,8 @@ friends who know.
 
 | Key | Does |
 | --- | --- |
-| **Insert** | Show/hide the status window (top left) |
+| **Insert** | Show/hide the status window (top left; drag it anywhere, the place is remembered) |
+| **Ctrl+PgUp/PgDn** | Status window background more/less opaque (10% steps); with **Shift**, the text (down to 30%) |
 | **Ctrl+G** | Godmode on/off: your hunter takes no damage (healing still works) |
 | **Ctrl+F** | Flight on/off. While flying: **ZQSD** move (camera-relative), **F/V** up/down, **Shift** faster |
 | **Ctrl+C** | Freecam on/off. **Mouse** look, **ZQSD** move where you look, **F/V** up/down, **Shift** x4, **wheel** speed. Your hunter stays put |
@@ -30,12 +31,19 @@ friends who know.
 | **Ctrl+End** | Kill the target monster |
 | **Ctrl+M** / **Ctrl+Shift+M** | All monsters one step slower / faster: x0.1, x0.25, x0.5, normal, x1.5, x2, x3 |
 | **Ctrl+B** | Hitboxes on/off: active collision shapes, monsters red, hunter blue |
-| **F9** | SharpPluginLoader's menu: HunterTools has a health slider (set the target to any %), freeze, kill, next target, speed, stamina, hitboxes and copy |
+| **F9** | SharpPluginLoader's menu, HunterTools section: Hunter (copy, godmode, stamina), Monsters (health slider, freeze, kill, next target, speed, hitboxes), Status window (show, key hints, background and text opacity, reset) |
 
 The hotkeys use the physical keys, so they are the same on AZERTY and
 QWERTY. Turning flight off drops your hunter where it is.
 
 ## How it works
+
+- **Interface**: Dear ImGui (ImGui.NET 1.90) drawn by SharpPluginLoader. The
+  status window is a free-floating ImGui window (`Plugin.Window.cs`); the
+  controls are a section of SharpPluginLoader's F9 menu (`Plugin.Menu.cs`).
+  Opacity, key hints, visibility and window position are saved in
+  `%APPDATA%\HunterTools\settings.json` (outside the game folder, so the
+  profile manager never sees it).
 
 - **Godmode** (`HealthGuard.cs`): hooks the two game routines that change a
   health value (adjust at +0x1216880, set at +0x1216940), after checking

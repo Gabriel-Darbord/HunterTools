@@ -15,6 +15,17 @@ public sealed record Shape(ShapeKind Kind, Vector3 A, Vector3 B, float Radius, b
     public Vector3 Center => Kind == ShapeKind.Sphere || Kind == ShapeKind.Obb ? A : (A + B) / 2;
 }
 
+// Status window look, saved in %APPDATA%\HunterTools\settings.json.
+public sealed class WindowSettings
+{
+    public float Background { get; set; } = .75f;  // window background opacity
+    public float Content { get; set; } = 1;        // text and frame opacity
+    public bool ShowKeys { get; set; } = true;
+    public bool Visible { get; set; } = true;
+    public float X { get; set; } = 16;
+    public float Y { get; set; } = 16;
+}
+
 // Pure rules for the 0.3 tools (no engine calls), so tools/Checks covers them.
 public static class ToolRules
 {
@@ -96,6 +107,23 @@ public static class ToolRules
 
     // Stamina component sanity: hunter health and stamina maxima are small positive numbers.
     public static bool PlausibleVital(float max) => float.IsFinite(max) && max > 0 && max <= 1000;
+
+    // Status window opacity: 10% steps; text never below 30% so it stays findable.
+    public const float MinContent = .3f;
+    public static float StepOpacity(float value, int direction, float min)
+    {
+        if (!float.IsFinite(value)) value = 1;
+        // Snap to the next 10% mark in that direction (0.75 -> 0.8 up, 0.7 down).
+        var tenths = direction > 0 ? MathF.Floor(value * 10 + .001f) + 1 : direction < 0 ? MathF.Ceiling(value * 10 - .001f) - 1 : MathF.Round(value * 10);
+        return Math.Clamp(tenths / 10, min, 1);
+    }
+    public static WindowSettings Sanitize(WindowSettings s)
+    {
+        s.Background = float.IsFinite(s.Background) ? Math.Clamp(s.Background, 0, 1) : .75f;
+        s.Content = float.IsFinite(s.Content) ? Math.Clamp(s.Content, MinContent, 1) : 1;
+        if (!float.IsFinite(s.X) || !float.IsFinite(s.Y) || s.X is < -100 or > 10000 || s.Y is < -100 or > 10000) { s.X = 16; s.Y = 16; }
+        return s;
+    }
 
     // Game units are centimetres.
     public static string FormatPosition(Vector3 p) =>
