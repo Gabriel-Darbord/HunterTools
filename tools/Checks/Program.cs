@@ -89,7 +89,9 @@ Require(edges.Length == 12 && edges.All(e => MathF.Abs(Vector3.Distance(e.From, 
 // Monster health, speed, stamina, position text.
 Require(ToolRules.Halve(1000) == 500 && ToolRules.Halve(1.5f) == 1 && ToolRules.Halve(1) == 1 && float.IsNaN(ToolRules.Halve(float.NaN)), "Halve health");
 Require(ToolRules.HealthAt(4000, 25) == 1000 && ToolRules.HealthAt(4000, 0) == 1 && ToolRules.HealthAt(4000, 150) == 4000 && float.IsNaN(ToolRules.HealthAt(0, 50)), "Health percentage");
-Require(ToolRules.NextSlow(1) == .5f && ToolRules.NextSlow(.5f) == .25f && ToolRules.NextSlow(.25f) == .1f && ToolRules.NextSlow(.1f) == 1 && ToolRules.NextSlow(3) == 1, "Slow motion steps");
+Require(ToolRules.StepSpeed(1, -1) == .5f && ToolRules.StepSpeed(.5f, -1) == .25f && ToolRules.StepSpeed(.25f, -1) == .1f && ToolRules.StepSpeed(.1f, -1) == .1f, "Slower steps stop at x0.1");
+Require(ToolRules.StepSpeed(1, 1) == 1.5f && ToolRules.StepSpeed(1.5f, 1) == 2 && ToolRules.StepSpeed(2, 1) == 3 && ToolRules.StepSpeed(3, 1) == 3, "Faster steps stop at x3");
+Require(ToolRules.StepSpeed(.5f, 1) == 1 && ToolRules.StepSpeed(2, -1) == 1.5f && ToolRules.StepSpeed(7, 1) == 1.5f, "Steps back through normal; off-ladder starts from normal");
 Require(ToolRules.PlausibleSpeed(1) && !ToolRules.PlausibleSpeed(0) && !ToolRules.PlausibleSpeed(float.NaN) && !ToolRules.PlausibleSpeed(50), "Speed sanity");
 Require(ToolRules.PlausibleVital(150) && !ToolRules.PlausibleVital(0) && !ToolRules.PlausibleVital(1e9f) && !ToolRules.PlausibleVital(float.NaN), "Vital sanity");
 Require(ToolRules.FormatPosition(new Vector3(1234.56f, -7, 0.04f)) == "1234.6, -7.0, 0.0", "Position text");

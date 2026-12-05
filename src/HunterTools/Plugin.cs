@@ -11,7 +11,7 @@ using SharpPluginLoader.Core.MtTypes;
 namespace HunterTools;
 
 // Test tools: godmode, free flight, freecam, teleport, position copy,
-// infinite stamina, monster freeze/health/kill, monster slow motion and
+// infinite stamina, monster freeze/health/kill, monster speed (slow/fast) and
 // hitboxes. Local only: the game is not told about any of it, so
 // other players may see your hunter jump around. Everything is restored when
 // switched off, at quest/stage changes and on unload.
@@ -21,7 +21,7 @@ public sealed partial class Plugin : IPlugin
     public string Author => "HunterTools";
     private static readonly string Title = $"HunterTools {typeof(Plugin).Assembly.GetName().Version!.ToString(3)}";
 
-    private const int VkControl = 0x11, VkInsert = 0x2D, VkEnd = 0x23;
+    private const int VkShift = 0x10, VkControl = 0x11, VkInsert = 0x2D, VkEnd = 0x23;
     private readonly object _gate = new();
     private HealthGuard? _guard;
     private string _guardError = "";
@@ -88,7 +88,7 @@ public sealed partial class Plugin : IPlugin
         bool godKey = Edge('G', ctrl), flyKey = Edge('F', ctrl), nextKey = Edge('N', ctrl), tpKey = Edge('T', ctrl),
             saveKey = Edge('K', ctrl), returnKey = Edge('L', ctrl), camKey = Edge('C', ctrl),
             copyKey = Edge('P', ctrl), freezeKey = Edge('J', ctrl), halveKey = Edge('H', ctrl), killKey = Edge(VkEnd, ctrl),
-            slowKey = Edge('M', ctrl), staminaKey = Edge('E', ctrl), hitboxKey = Edge('B', ctrl);
+            speedKey = Edge('M', ctrl), staminaKey = Edge('E', ctrl), hitboxKey = Edge('B', ctrl);
 
         var player = CurrentPlayer();
         _guard?.Protect(_godmode && player is not null && TryReadPointer(player.Instance + 0x7630, out var health) ? health : 0);
@@ -100,7 +100,7 @@ public sealed partial class Plugin : IPlugin
         }
         if (staminaKey) ToggleStamina();
         if (hitboxKey) ToggleHitboxes();
-        if (slowKey) CycleSlow();
+        if (speedKey) StepMonsterSpeed(Down(VkShift) ? 1 : -1);
         UpdateMonsters();
         RunRequests(player);
         CollectHitboxes(player);
@@ -249,7 +249,7 @@ public sealed partial class Plugin : IPlugin
             _freecam is null ? "Freecam: off   Ctrl+C" : $"Freecam: ON   Ctrl+C   (mouse, ZQSD, F/V, Shift, wheel speed x{_freecamSpeed:0.##}; Ctrl+T moves the hunter here)",
             $"Stamina: {(_stamina ? "INFINITE" : "normal")}   Ctrl+E",
             shown is null ? "Monster: none" : $"Monster: {MonsterName(shown)}, {health:0}% health{(_frozen.ContainsKey(shown.Instance) ? ", FROZEN" : "")}   Ctrl+J freeze, Ctrl+H halve health, Ctrl+End kill",
-            $"Monster speed: {(_slow == 1 ? "normal" : $"x{_slow:0.##}")}   Ctrl+M",
+            $"Monster speed: {(_monsterSpeed == 1 ? "normal" : $"x{_monsterSpeed:0.##}")}   Ctrl+M slower, Ctrl+Shift+M faster",
             _hitboxes ? $"Hitboxes: ON, {_hitboxStats}   Ctrl+B" : "Hitboxes: off   Ctrl+B",
             "More in the F9 menu (health slider).",
         };

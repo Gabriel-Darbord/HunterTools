@@ -64,11 +64,11 @@ public sealed partial class Plugin
 
         ImGui.Separator();
         ImGui.TextUnformatted("Monster speed:");
-        foreach (var step in ToolRules.SlowSteps)
+        foreach (var step in ToolRules.SpeedSteps)
         {
             ImGui.SameLine();
             var label = step == 1 ? "normal" : $"x{step:0.##}";
-            if (ImGui.RadioButton(label, MathF.Abs(_slow - step) < .001f)) _requests.Enqueue(_ => SetSlow(step));
+            if (ImGui.RadioButton(label, MathF.Abs(_monsterSpeed - step) < .001f)) _requests.Enqueue(_ => SetMonsterSpeed(step));
         }
         bool stamina = _stamina, hitboxes = _hitboxes;
         if (ImGui.Checkbox("Infinite stamina", ref stamina)) _requests.Enqueue(_ => ToggleStamina());

@@ -3,7 +3,7 @@
 Test cheats for your own hunter in Monster Hunter: World (PC, Iceborne game
 build 421810, SharpPluginLoader 2.0.0): godmode, infinite stamina, free
 flight, freecam, teleport, position readout and copy, monster freeze /
-health / kill, monster slow motion and hitbox display. Made to test our other
+health / kill, monster speed (slow or fast) and hitbox display. Made to test our other
 mods (BeTheMonster, MonsterSpawner) without being knocked out or walking
 across the map. No monster info overlay on purpose: HunterPie does that.
 
@@ -28,7 +28,7 @@ friends who know.
 | **Ctrl+J** | Freeze/unfreeze the target monster (Ctrl+N's, or the nearest) |
 | **Ctrl+H** | Halve the target monster's health (never below 1) |
 | **Ctrl+End** | Kill the target monster |
-| **Ctrl+M** | Monster speed: normal, x0.5, x0.25, x0.1 (all monsters) |
+| **Ctrl+M** / **Ctrl+Shift+M** | All monsters one step slower / faster: x0.1, x0.25, x0.5, normal, x1.5, x2, x3 |
 | **Ctrl+B** | Hitboxes on/off: active collision shapes, monsters red, hunter blue |
 | **F9** | SharpPluginLoader's menu: HunterTools has a health slider (set the target to any %), freeze, kill, next target, speed, stamina, hitboxes and copy |
 
@@ -68,8 +68,8 @@ QWERTY. Turning flight off drops your hunter where it is.
   `Model.Frozen` (pauses all the monster's processing, animations included;
   MonsterSpawner's pause, seen working in game). Health is the SDK's
   `Monster.Health`; kill writes 0, which MonsterSpawner's co-op lab traces
-  show followed by the game's own death and destruction callbacks. Slow
-  motion multiplies the SDK's `Monster.Speed` (1.0 normal) on every monster
+  show followed by the game's own death and destruction callbacks. Speed
+  (slow or fast) multiplies the SDK's `Monster.Speed` (1.0 normal) on every monster
   each frame and restores the original values when set back to normal, on
   quest exit and on unload. Hunter speed is not changed.
 - **Hitboxes** (`Plugin.Hitboxes.cs`): the active nodes of each entity's
@@ -105,7 +105,8 @@ projects used for reading; see `references.lock.json`.
 ## Status
 
 0.3.0, 2026-12-05: adds position copy, infinite stamina, monster freeze /
-health / kill, monster slow motion, hitboxes and the F9 menu. Built and
+health / kill, monster speed (slow, and fast since the same day), hitboxes
+and the F9 menu. Built and
 offline-checked, not yet tried in game (nor is 0.2.0). In the BeTheMonster
 and MonsterSpawner profiles.
 
@@ -113,6 +114,7 @@ Unknowns to check in game:
 - hitboxes: whether the shapes are in world space (if the status line shows
   "far" shapes and nothing is drawn, they are not), and whether a monster's
   attack shapes live in this component at all;
-- whether `Monster.Speed` slows a monster's animations and movement;
+- whether `Monster.Speed` changes a monster's animations and movement, and
+  how its AI copes at x2-x3;
 - whether killing a large monster this way ends a hunt quest normally;
 - whether the camera follows a hunter whose update is paused (flight).

@@ -83,12 +83,14 @@ public static class ToolRules
     public static float HealthAt(float max, float percent) =>
         float.IsFinite(max) && max > 0 && float.IsFinite(percent) ? MathF.Max(1, max * Math.Clamp(percent, 0, 100) / 100) : float.NaN;
 
-    // Ctrl+M: normal -> 1/2 -> 1/4 -> 1/10 -> normal.
-    public static readonly float[] SlowSteps = [1, .5f, .25f, .1f];
-    public static float NextSlow(float current)
+    // Monster speed ladder: Ctrl+M one step slower, Ctrl+Shift+M one step
+    // faster, stopping at both ends. A value off the ladder steps from normal.
+    public static readonly float[] SpeedSteps = [.1f, .25f, .5f, 1, 1.5f, 2, 3];
+    public static float StepSpeed(float current, int direction)
     {
-        int at = Array.FindIndex(SlowSteps, s => MathF.Abs(s - current) < .001f);
-        return SlowSteps[(at + 1) % SlowSteps.Length];
+        int at = Array.FindIndex(SpeedSteps, s => MathF.Abs(s - current) < .001f);
+        if (at < 0) at = Array.IndexOf(SpeedSteps, 1f);
+        return SpeedSteps[Math.Clamp(at + Math.Sign(direction), 0, SpeedSteps.Length - 1)];
     }
     public static bool PlausibleSpeed(float speed) => float.IsFinite(speed) && speed > 0 && speed <= 10;
 
