@@ -62,6 +62,13 @@ public sealed partial class Plugin
                 ImGui.SameLine();
             }
             if (ImGui.Checkbox("Infinite stamina", ref stamina)) _requests.Enqueue(_ => ToggleStamina());
+            ImGui.TextColored(Dim, "Speed");
+            foreach (var step in ToolRules.SpeedSteps)
+            {
+                ImGui.SameLine();
+                var label = (step == 1 ? "normal" : $"x{step:0.##}") + "##hunter-speed" + step;
+                if (ImGui.RadioButton(label, MathF.Abs(_hunterSpeed - step) < .001f)) _requests.Enqueue(_ => SetHunterSpeed(step));
+            }
         }
 
         if (ImGui.CollapsingHeader("Monsters##HunterTools", ImGuiTreeNodeFlags.DefaultOpen))
@@ -88,7 +95,7 @@ public sealed partial class Plugin
             foreach (var step in ToolRules.SpeedSteps)
             {
                 ImGui.SameLine();
-                var label = step == 1 ? "normal" : $"x{step:0.##}";
+                var label = (step == 1 ? "normal" : $"x{step:0.##}") + "##monster-speed" + step;
                 if (ImGui.RadioButton(label, MathF.Abs(_monsterSpeed - step) < .001f)) _requests.Enqueue(_ => SetMonsterSpeed(step));
             }
             bool hitboxes = _hitboxes;

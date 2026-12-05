@@ -55,6 +55,7 @@ public sealed partial class Plugin : IPlugin
         {
             EndFreecam("unload");
             EndFlight("unload");
+            RestoreHunterSpeed();
             try { RestoreMonsters(); } catch (Exception error) { Log.Error($"[HunterTools] Monster restore failed: {error.Message}"); }
             _shapes = [];
             _guard?.Dispose(); _guard = null;
@@ -109,7 +110,7 @@ public sealed partial class Plugin : IPlugin
         bool godKey = Edge('G', ctrl), flyKey = Edge('F', ctrl), nextKey = Edge('N', ctrl), tpKey = Edge('T', ctrl),
             saveKey = Edge('K', ctrl), returnKey = Edge('L', ctrl), camKey = Edge('C', ctrl),
             copyKey = Edge('P', ctrl), freezeKey = Edge('J', ctrl), halveKey = Edge('H', ctrl), killKey = Edge(VkEnd, ctrl),
-            speedKey = Edge('M', ctrl), staminaKey = Edge('E', ctrl), hitboxKey = Edge('B', ctrl);
+            speedKey = Edge('M', ctrl), staminaKey = Edge('E', ctrl), hitboxKey = Edge('B', ctrl), hunterSpeedKey = Edge('R', ctrl);
 
         var player = CurrentPlayer();
         _guard?.Protect(_godmode && player is not null && TryReadPointer(player.Instance + 0x7630, out var health) ? health : 0);
@@ -122,6 +123,8 @@ public sealed partial class Plugin : IPlugin
         if (staminaKey) ToggleStamina();
         if (hitboxKey) ToggleHitboxes();
         if (speedKey) StepMonsterSpeed(Down(VkShift) ? 1 : -1);
+        if (hunterSpeedKey) StepHunterSpeed(Down(VkShift) ? 1 : -1);
+        UpdateHunterSpeed(player);
         UpdateMonsters();
         RunRequests(player);
         CollectHitboxes(player);

@@ -26,6 +26,7 @@ friends who know.
 | **Ctrl+L** | Return to the saved position |
 | **Ctrl+P** | Copy your position (`x, y, z`, game units = cm) to the clipboard; in freecam, the camera's |
 | **Ctrl+E** | Infinite stamina on/off |
+| **Ctrl+R** / **Ctrl+Shift+R** | Your hunter one step slower / faster (all motions, movement included): x0.1, x0.25, x0.5, normal, x1.5, x2, x3 |
 | **Ctrl+J** | Freeze/unfreeze the target monster (Ctrl+N's, or the nearest) |
 | **Ctrl+H** | Halve the target monster's health (never below 1) |
 | **Ctrl+End** | Kill the target monster |
@@ -37,6 +38,8 @@ The hotkeys use the physical keys, so they are the same on AZERTY and
 QWERTY. Turning flight off drops your hunter where it is.
 
 ## How it works
+
+Hunter speed (0.4.0) multiplies the playback speed of your hunter's body animation layer (player+0x468, speed at +0x11C). Movement follows the animation, so walking and running speed up with everything else (attacks, gathering). It is written from `OnEntityAnimationUpdate`, the point where SharpPluginLoader applies its own speed holds, right before the game's update; the TravelQuick reference mod (MIT) uses that hold on the same layer. A multiplier, not a fixed value, so hitstop and slow motions keep their shape; set back when turned off or on unload. While it is on, each new hunter action is logged once (set, id, name) so a later version can offer movement-only speed.
 
 - **Interface**: Dear ImGui (ImGui.NET 1.90) drawn by SharpPluginLoader. The
   status window is a free-floating ImGui window (`Plugin.Window.cs`); the
@@ -117,6 +120,8 @@ First-time setup (both folders are git-ignored):
 projects used for reading; see `references.lock.json`.
 
 ## Status
+
+0.4.0, 2026-12-05: hunter speed (Ctrl+R, F9 Hunter section, status window row). Not tried in game: watch whether running really covers ground faster and whether weapon motions behave; the log lines `hunter action at x...` are wanted for a movement-only option.
 
 0.3.4, 2026-12-05: monster names with accents (French game: "Vaal Hazak Fléau") are shown correctly. SharpPluginLoader decodes the game's UTF-8 names with the Windows code page (still so in 3.1.0); HunterTools re-decodes them (`ToolRules.RepairAnsiUtf8`, covered by the checks).
 

@@ -81,6 +81,7 @@ public sealed partial class Plugin
                 : new(_freecam is null ? "Position" : "Camera", ToolRules.FormatPosition(CopyPosition(player)), Tone.Value, "Ctrl+P copy"),
             _guard is null ? new("Godmode", "unavailable", Tone.Alert, "") : Toggle("Godmode", _godmode, "Ctrl+G"),
             Toggle("Stamina", _stamina, "Ctrl+E", "INFINITE"),
+            new("Speed", _hunterSpeed == 1 ? "normal" : $"x{_hunterSpeed:0.##}", _hunterSpeed == 1 ? Tone.Off : Tone.Alert, "Ctrl+R slower  +Shift faster"),
             Toggle("Flight", _flight.Active, "Ctrl+F  ZQSD  F/V  Shift"),
             Toggle("Freecam", _freecam is not null, "Ctrl+C  mouse  ZQSD  F/V  wheel", $"ON  x{_freecamSpeed:0.##}"),
             new("Saved", _saved is null ? "none" : "yes", _saved is null ? Tone.Off : Tone.Value, "Ctrl+K save  Ctrl+L return"),
