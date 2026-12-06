@@ -90,8 +90,11 @@ Require(edges.Length == 12 && edges.All(e => MathF.Abs(Vector3.Distance(e.From, 
 Require(ToolRules.Halve(1000) == 500 && ToolRules.Halve(1.5f) == 1 && ToolRules.Halve(1) == 1 && float.IsNaN(ToolRules.Halve(float.NaN)), "Halve health");
 Require(ToolRules.HealthAt(4000, 25) == 1000 && ToolRules.HealthAt(4000, 0) == 1 && ToolRules.HealthAt(4000, 150) == 4000 && float.IsNaN(ToolRules.HealthAt(0, 50)), "Health percentage");
 Require(ToolRules.StepSpeed(1, -1) == .5f && ToolRules.StepSpeed(.5f, -1) == .25f && ToolRules.StepSpeed(.25f, -1) == .1f && ToolRules.StepSpeed(.1f, -1) == .1f, "Slower steps stop at x0.1");
-Require(ToolRules.StepSpeed(1, 1) == 1.5f && ToolRules.StepSpeed(1.5f, 1) == 2 && ToolRules.StepSpeed(2, 1) == 3 && ToolRules.StepSpeed(3, 1) == 3, "Faster steps stop at x3");
-Require(ToolRules.StepSpeed(.5f, 1) == 1 && ToolRules.StepSpeed(2, -1) == 1.5f && ToolRules.StepSpeed(7, 1) == 1.5f, "Steps back through normal; off-ladder starts from normal");
+Require(ToolRules.StepSpeed(1, 1) == 1.5f && ToolRules.StepSpeed(2, 1) == 3 && ToolRules.StepSpeed(3, 1) == 5 && ToolRules.StepSpeed(20, 1) == 50 && ToolRules.StepSpeed(50, 1) == 50, "Faster steps stop at x50");
+Require(ToolRules.StepSpeed(.5f, 1) == 1 && ToolRules.StepSpeed(2, -1) == 1.5f && ToolRules.StepSpeed(7, 1) == 10 && ToolRules.StepSpeed(7, -1) == 5 && ToolRules.StepSpeed(float.NaN, 1) == 1.5f, "Steps back through normal; off-ladder goes to the next rung");
+Require(ToolRules.SpeedFactor(1.01f) == 1 && ToolRules.SpeedFactor(500) == 50 && ToolRules.SpeedFactor(0) == .1f && ToolRules.SpeedFactor(float.NaN) == 1 && ToolRules.SpeedFactor(7) == 7, "Speed sliders");
+Require(ToolRules.ScaleBlend(10, 2) == 5 && ToolRules.ScaleBlend(10, .5f) == 20 && ToolRules.ScaleBlend(0, 2) == 0 && ToolRules.ScaleBlend(10, 0) == 10 && ToolRules.ScaleBlend(-1, 2) == -1, "Blend frames");
+Require(ToolRules.FlightSpeed(100) == 20 && ToolRules.FlightSpeed(0) == .25f && ToolRules.FlightSpeed(float.NaN) == 1 && ToolRules.FlightSpeed(4) == 4, "Flight speed");
 Require(ToolRules.PlausibleSpeed(1) && !ToolRules.PlausibleSpeed(0) && !ToolRules.PlausibleSpeed(float.NaN) && !ToolRules.PlausibleSpeed(50), "Speed sanity");
 Require(ToolRules.PlausibleVital(150) && !ToolRules.PlausibleVital(0) && !ToolRules.PlausibleVital(1e9f) && !ToolRules.PlausibleVital(float.NaN), "Vital sanity");
 Require(ToolRules.FormatPosition(new Vector3(1234.56f, -7, 0.04f)) == "1234.6, -7.0, 0.0", "Position text");

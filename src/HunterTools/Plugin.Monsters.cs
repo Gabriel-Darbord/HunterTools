@@ -92,11 +92,11 @@ public sealed partial class Plugin
 
     private void StepMonsterSpeed(int direction) => SetMonsterSpeed(ToolRules.StepSpeed(_monsterSpeed, direction));
 
-    private void SetMonsterSpeed(float factor)
+    private void SetMonsterSpeed(float factor, bool say = true)
     {
         _monsterSpeed = factor;
         if (_monsterSpeed == 1) RestoreSpeeds();
-        Say(_monsterSpeed == 1 ? "Monster speed normal." : $"Monster speed x{_monsterSpeed:0.##} ({(_monsterSpeed < 1 ? "slow" : "fast")}).");
+        if (say) Say(_monsterSpeed == 1 ? "Monster speed normal." : $"Monster speed x{_monsterSpeed:0.##} ({(_monsterSpeed < 1 ? "slow" : "fast")}).");
     }
 
     private void UpdateMonsters()

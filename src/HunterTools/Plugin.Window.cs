@@ -82,7 +82,7 @@ public sealed partial class Plugin
             _guard is null ? new("Godmode", "unavailable", Tone.Alert, "") : Toggle("Godmode", _godmode, "Ctrl+G"),
             Toggle("Stamina", _stamina, "Ctrl+E", "INFINITE"),
             new("Speed", _hunterSpeed == 1 ? "normal" : $"x{_hunterSpeed:0.##}", _hunterSpeed == 1 ? Tone.Off : Tone.Alert, "Ctrl+R slower  +Shift faster"),
-            Toggle("Flight", _flight.Active, "Ctrl+F  ZQSD  F/V  Shift"),
+            Toggle("Flight", _flight.Active, _flightSpeed == 1 ? "Ctrl+F  ZQSD  F/V  Shift" : $"Ctrl+F  ZQSD  F/V  Shift  (speed x{_flightSpeed:0.##})"),
             Toggle("Freecam", _freecam is not null, "Ctrl+C  mouse  ZQSD  F/V  wheel", $"ON  x{_freecamSpeed:0.##}"),
             new("Saved", _saved is null ? "none" : "yes", _saved is null ? Tone.Off : Tone.Value, "Ctrl+K save  Ctrl+L return  F9 list"),
             _noToolCooldown || _endlessTools

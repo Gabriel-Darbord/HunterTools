@@ -95,15 +95,29 @@ public static class ToolRules
     public static float HealthAt(float max, float percent) =>
         float.IsFinite(max) && max > 0 && float.IsFinite(percent) ? MathF.Max(1, max * Math.Clamp(percent, 0, 100) / 100) : float.NaN;
 
-    // Monster speed ladder: Ctrl+M one step slower, Ctrl+Shift+M one step
-    // faster, stopping at both ends. A value off the ladder steps from normal.
-    public static readonly float[] SpeedSteps = [.1f, .25f, .5f, 1, 1.5f, 2, 3];
+    // Speed ladder (hunter Ctrl+R, monsters Ctrl+M): one step slower or faster,
+    // stopping at both ends. A value off the ladder (set with the F9 slider)
+    // steps to the next rung in that direction.
+    public static readonly float[] SpeedSteps = [.1f, .25f, .5f, 1, 1.5f, 2, 3, 5, 10, 20, 50];
+    public const float MinSpeed = .1f, MaxSpeed = 50;
     public static float StepSpeed(float current, int direction)
     {
-        int at = Array.FindIndex(SpeedSteps, s => MathF.Abs(s - current) < .001f);
-        if (at < 0) at = Array.IndexOf(SpeedSteps, 1f);
-        return SpeedSteps[Math.Clamp(at + Math.Sign(direction), 0, SpeedSteps.Length - 1)];
+        if (!float.IsFinite(current)) current = 1;
+        if (direction > 0) { foreach (var s in SpeedSteps) if (s > current + .001f) return s; return SpeedSteps[^1]; }
+        if (direction < 0) { for (int i = SpeedSteps.Length - 1; i >= 0; i--) if (SpeedSteps[i] < current - .001f) return SpeedSteps[i]; return SpeedSteps[0]; }
+        return current;
     }
+    // Motion blend frames at hunter speed x factor (a blend of 0 stays a cut).
+    public static float ScaleBlend(float frames, float factor) =>
+        float.IsFinite(frames) && frames > 0 && float.IsFinite(factor) && factor > 0 && factor != 1 ? frames / factor : frames;
+    // F9 speed sliders: clamped to the ladder's ends, close to 1 snaps to normal.
+    public static float SpeedFactor(float value) =>
+        !float.IsFinite(value) ? 1 : MathF.Abs(value - 1) < .02f ? 1 : Math.Clamp(value, MinSpeed, MaxSpeed);
+
+    // Flight speed: a factor on cruise and climb speed (Shift still x3 on top).
+    public const float MinFlightSpeed = .25f, MaxFlightSpeed = 20;
+    public static float FlightSpeed(float value) =>
+        !float.IsFinite(value) ? 1 : MathF.Abs(value - 1) < .02f ? 1 : Math.Clamp(value, MinFlightSpeed, MaxFlightSpeed);
     public static bool PlausibleSpeed(float speed) => float.IsFinite(speed) && speed > 0 && speed <= 10;
 
     // Stamina component sanity: hunter health and stamina maxima are small positive numbers.

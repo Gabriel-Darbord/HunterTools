@@ -108,8 +108,9 @@ public sealed class FlightMotor
         return true;
     }
 
-    public bool Step(Vector3 horizontal, int vertical, float delta, bool boost)
+    public bool Step(Vector3 horizontal, int vertical, float delta, bool boost, float speed = 1)
     {
+        if (!float.IsFinite(speed) || speed <= 0) speed = 1;
         if (!Active || !FlightRules.Finite(horizontal) || vertical is < -1 or > 1 || !float.IsFinite(delta) || delta is <= 0 or > .25f) return false;
         var flat = new Vector3(horizontal.X, 0, horizontal.Z);
         bool moving = flat.LengthSquared() > .1f;
@@ -118,7 +119,7 @@ public sealed class FlightMotor
         if (direction.LengthSquared() > .01f)
         {
             direction = Vector3.Normalize(direction);
-            Position += new Vector3(direction.X * CruiseSpeed, direction.Y * ClimbSpeed, direction.Z * CruiseSpeed) * delta * (boost ? BoostMultiplier : 1);
+            Position += new Vector3(direction.X * CruiseSpeed, direction.Y * ClimbSpeed, direction.Z * CruiseSpeed) * delta * speed * (boost ? BoostMultiplier : 1);
         }
         if (!FlightRules.Finite(Position)) { Reset(); return false; }
         return true;

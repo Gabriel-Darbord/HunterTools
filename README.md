@@ -18,7 +18,7 @@ friends who know.
 | **Insert** | Show/hide the status window (top left; drag it anywhere, the place is remembered) |
 | **Ctrl+PgUp/PgDn** | Status window background more/less opaque (10% steps); with **Shift**, the text (down to 30%) |
 | **Ctrl+G** | Godmode on/off: your hunter takes no damage (healing still works) |
-| **Ctrl+F** | Flight on/off. While flying: **ZQSD** move (camera-relative), **F/V** up/down, **Shift** faster |
+| **Ctrl+F** | Flight on/off. While flying: **ZQSD** move (camera-relative), **F/V** up/down, **Shift** x3; base speed x0.25 to x20 in F9 |
 | **Ctrl+C** | Freecam on/off. **Mouse** look, **ZQSD** move where you look, **F/V** up/down, **Shift** x4, **wheel** speed. Your hunter stays put |
 | **Ctrl+N** | Next monster as teleport target (nearest first, wraps) |
 | **Ctrl+T** | Teleport next to the target monster (or the nearest one). In freecam: move your hunter to the camera |
@@ -26,14 +26,14 @@ friends who know.
 | **Ctrl+L** | Return to the saved position |
 | **Ctrl+P** | Copy your position (`x, y, z`, game units = cm) to the clipboard; in freecam, the camera's |
 | **Ctrl+E** | Infinite stamina on/off |
-| **Ctrl+R** / **Ctrl+Shift+R** | Your hunter one step slower / faster (all motions, movement included): x0.1, x0.25, x0.5, normal, x1.5, x2, x3 |
+| **Ctrl+R** / **Ctrl+Shift+R** | Your hunter one step slower / faster (all motions, movement included): x0.1, x0.25, x0.5, normal, x1.5, x2, x3, x5, x10, x20, x50; any value from the F9 slider |
 | **Ctrl+J** | Freeze/unfreeze the target monster (Ctrl+N's, or the nearest) |
 | **Ctrl+H** | Halve the target monster's health (never below 1) |
 | **Ctrl+End** | Kill the target monster |
 | **Ctrl+Shift+J** / **Ctrl+Shift+End** | Freeze/unfreeze all monsters / kill all monsters |
 | **Ctrl+O** / **Ctrl+Shift+O** | Monster weapons (experimental): the target monster fires one shell of the weapon you hold / auto-fire on/off |
 | **Ctrl+U** | Bullet time on/off: every monster at x0.25, your hunter at normal speed |
-| **Ctrl+M** / **Ctrl+Shift+M** | All monsters one step slower / faster: x0.1, x0.25, x0.5, normal, x1.5, x2, x3 |
+| **Ctrl+M** / **Ctrl+Shift+M** | All monsters one step slower / faster: x0.1, x0.25, x0.5, normal, x1.5, x2, x3, x5, x10, x20, x50; any value from the F9 slider |
 | **Ctrl+B** | Hitboxes on/off: active collision shapes of monsters (red); your hunter's (blue) from the F9 menu |
 | **F9** | SharpPluginLoader's menu, HunterTools section: Hunter (copy, godmode, stamina), Monsters (health slider, freeze, kill, next target, freeze all, kill all, bullet time, speed, hitboxes), Saved positions (named, per map, Go/Delete; kept in `%APPDATA%\HunterTools\positions.json`), Damage (your hits: raw, element, status, stun, part breaking, element of every hit; monster hits on you: damage, element and blights, status, stun; right-click a slider resets it), Monster weapons (experimental: shell, owner, aim, height, ahead, interval, fire, auto-fire), Mantles (no cooldown, never run out), Camera (experimental: field of view and distance), Window, open by default (show, key hints, background and text opacity, reset) |
 
@@ -50,7 +50,7 @@ Mantles (0.5.0) use HunterPie-legacy's layout for game build 421631 (Apache-2.0)
 
 Camera (0.5.0, experimental) scales the main viewport camera's field of view (+0x144) and moves its eye along the target-to-eye line, every frame from OnUpdate; if the game draws before our write, nothing will show. Paused during freecam.
 
-Hunter speed (0.4.0) multiplies the playback speed of your hunter's body animation layer (player+0x468, speed at +0x11C). Movement follows the animation, so walking and running speed up with everything else (attacks, gathering). It is written from `OnEntityAnimationUpdate`, the point where SharpPluginLoader applies its own speed holds, right before the game's update; the TravelQuick reference mod (MIT) uses that hold on the same layer. A multiplier, not a fixed value, so hitstop and slow motions keep their shape; set back when turned off or on unload. While it is on, each new hunter action is logged once (set, id, name) so a later version can offer movement-only speed.
+Hunter speed (0.4.0) multiplies the playback speed of your hunter's body animation layer (player+0x468, speed at +0x11C). Movement follows the animation, so walking and running speed up with everything else (attacks, gathering). It is written from `OnEntityAnimationUpdate`, the point where SharpPluginLoader applies its own speed holds, right before the game's update; the TravelQuick reference mod (MIT) uses that hold on the same layer. A multiplier, not a fixed value, so hitstop and slow motions keep their shape; set back when turned off or on unload. Since 0.8.0 the blend between two motions is shortened by the same factor (its interpolation frames, handed over by `OnEntityAnimation`). While it is on, each new hunter action is logged once (set, id, name) so a later version can offer movement-only speed.
 
 - **Interface**: Dear ImGui (ImGui.NET 1.90) drawn by SharpPluginLoader. The
   status window is a free-floating ImGui window (`Plugin.Window.cs`); the
@@ -131,6 +131,8 @@ First-time setup (both folders are git-ignored):
 projects used for reading; see `references.lock.json`.
 
 ## Status
+
+0.8.0, 2026-12-06: speeds past x3. Hunter and monster speed go up to x50 (Ctrl+R/Ctrl+M ladder adds x5, x10, x20, x50; the F9 radio rows became logarithmic sliders, Ctrl+click types a value, right-click sets normal) and flight gets a base speed factor (x0.25 to x20, Shift still x3 on top). Hunter speed also divides the blend between two motions (SharpPluginLoader's `OnEntityAnimation` interpolation frames), which the layer speed left at normal: walk into sprint was the visible case. Not tried in game at these values: very high animation speeds may skip hit frames or let the hunter clip through the ground.
 
 0.7.1, 2026-12-05: damage sliders go from x0 to x100 (logarithmic, so x0.5 to x2 stays easy to set; Ctrl+click a slider to type a value).
 

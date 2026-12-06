@@ -43,6 +43,15 @@ public sealed partial class Plugin
 
     private static readonly string[] ElementChoices = ["the move's own", "none", "fire", "water", "ice", "thunder", "dragon"];
 
+    // Logarithmic speed slider: Ctrl+click types a value, right-click sets normal.
+    private static bool SpeedSlider(string label, ref float value, float min, float max)
+    {
+        ImGui.SetNextItemWidth(220);
+        bool changed = ImGui.SliderFloat(label, ref value, min, max, "x%.2f", ImGuiSliderFlags.Logarithmic);
+        if (ImGui.IsItemClicked(ImGuiMouseButton.Right)) { value = 1; changed = true; }
+        return changed;
+    }
+
     private void DamageSlider(bool incoming, Stat stat, string label)
     {
         float value = Volatile.Read(ref _damageFactors[(int)stat + (incoming ? 5 : 0)]);
@@ -73,13 +82,15 @@ public sealed partial class Plugin
                 ImGui.SameLine();
             }
             if (ImGui.Checkbox("Infinite stamina", ref stamina)) _requests.Enqueue(_ => ToggleStamina());
-            ImGui.TextColored(Dim, "Speed");
-            foreach (var step in ToolRules.SpeedSteps)
+            float hunterSpeed = _hunterSpeed;
+            if (SpeedSlider("Hunter speed (Ctrl+R)##hunter-speed", ref hunterSpeed, ToolRules.MinSpeed, ToolRules.MaxSpeed))
             {
-                ImGui.SameLine();
-                var label = (step == 1 ? "normal" : $"x{step:0.##}") + "##hunter-speed" + step;
-                if (ImGui.RadioButton(label, MathF.Abs(_hunterSpeed - step) < .001f)) _requests.Enqueue(_ => SetHunterSpeed(step));
+                var speed = ToolRules.SpeedFactor(hunterSpeed);
+                _requests.Enqueue(_ => SetHunterSpeed(speed, false));
             }
+            float flightSpeed = _flightSpeed;
+            if (SpeedSlider("Flight speed (Shift x3)##flight-speed", ref flightSpeed, ToolRules.MinFlightSpeed, ToolRules.MaxFlightSpeed))
+                _flightSpeed = ToolRules.FlightSpeed(flightSpeed);
         }
 
         if (ImGui.CollapsingHeader("Monsters##HunterTools", ImGuiTreeNodeFlags.DefaultOpen))
@@ -108,12 +119,11 @@ public sealed partial class Plugin
             bool bullet = BulletTime;
             if (ImGui.Checkbox("Bullet time (Ctrl+U)", ref bullet)) _requests.Enqueue(_ => ToggleBulletTime());
 
-            ImGui.TextColored(Dim, "Speed");
-            foreach (var step in ToolRules.SpeedSteps)
+            float monsterSpeed = _monsterSpeed;
+            if (SpeedSlider("Monster speed (Ctrl+M)##monster-speed", ref monsterSpeed, ToolRules.MinSpeed, ToolRules.MaxSpeed))
             {
-                ImGui.SameLine();
-                var label = (step == 1 ? "normal" : $"x{step:0.##}") + "##monster-speed" + step;
-                if (ImGui.RadioButton(label, MathF.Abs(_monsterSpeed - step) < .001f)) _requests.Enqueue(_ => { _bulletTimeBefore = null; SetMonsterSpeed(step); });
+                var speed = ToolRules.SpeedFactor(monsterSpeed);
+                _requests.Enqueue(_ => { _bulletTimeBefore = null; SetMonsterSpeed(speed, false); });
             }
             bool hitboxes = _hitboxes;
             if (ImGui.Checkbox("Hitboxes", ref hitboxes)) _requests.Enqueue(_ => ToggleHitboxes());

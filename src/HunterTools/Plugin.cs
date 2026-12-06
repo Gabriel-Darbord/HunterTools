@@ -28,6 +28,7 @@ public sealed partial class Plugin : IPlugin
     private bool _godmode, _visible = true, _stamina;
 
     private readonly FlightMotor _flight = new();
+    private volatile float _flightSpeed = 1;
     private nint _heldPlayer;        // hunter whose update we paused (freecam)
     private nint _flyingPlayer;      // hunter being flown
 
@@ -229,7 +230,7 @@ public sealed partial class Plugin : IPlugin
             ? FlightRules.MoveDirection(yaw, Input.IsDown(Key.W), Input.IsDown(Key.S), Input.IsDown(Key.A), Input.IsDown(Key.D))
             : Vector3.Zero;
         int vertical = input ? (Input.IsDown(Key.F) ? 1 : 0) - (Input.IsDown(Key.V) ? 1 : 0) : 0;
-        if (!_flight.Step(horizontal, vertical, MathF.Min(delta, .1f), input && Input.IsDown(Key.LeftShift))) { EndFlight("motor"); return; }
+        if (!_flight.Step(horizontal, vertical, MathF.Min(delta, .1f), input && Input.IsDown(Key.LeftShift), _flightSpeed)) { EndFlight("motor"); return; }
         player.Teleport(_flight.Position);
         if (horizontal.LengthSquared() > .1f)
         {

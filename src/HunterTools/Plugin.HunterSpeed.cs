@@ -27,10 +27,10 @@ public sealed partial class Plugin
 
     private void StepHunterSpeed(int direction) => SetHunterSpeed(ToolRules.StepSpeed(_hunterSpeed, direction));
 
-    private void SetHunterSpeed(float speed)
+    private void SetHunterSpeed(float speed, bool say = true)
     {
         _hunterSpeed = speed;
-        Say(speed == 1 ? "Hunter speed normal." : $"Hunter speed x{speed:0.##}.");
+        if (say) Say(speed == 1 ? "Hunter speed normal." : $"Hunter speed x{speed:0.##}.");
     }
 
     // Game thread: remembers the local hunter and, while the speed is changed,
@@ -66,6 +66,16 @@ public sealed partial class Plugin
         }
         catch (Exception error) { Log.Error($"[HunterTools] Hunter speed not restored: {error.Message}"); }
         _speedLayer = 0; _speedWritten = float.NaN;
+    }
+
+    // Blends between two motions (walk into sprint, run into stop...) last a
+    // number of interpolation frames that the layer speed does not shorten:
+    // SharpPluginLoader hands them over when a motion starts, so divide them
+    // by the same factor for the local hunter.
+    public void OnEntityAnimation(Entity entity, ref AnimationId animationId, ref float startFrame, ref float interFrame)
+    {
+        if (entity.Instance == 0 || entity.Instance != _speedPlayer) return;
+        interFrame = ToolRules.ScaleBlend(interFrame, _hunterSpeed);
     }
 
     public void OnEntityAnimationUpdate(Entity entity, AnimationId currentAnimation, float deltaTime)
