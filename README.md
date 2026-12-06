@@ -36,12 +36,14 @@ friends who know.
 | **Ctrl+U** | Bullet time on/off: every monster at x0.25, your hunter at normal speed |
 | **Ctrl+M** / **Ctrl+Shift+M** | All monsters one step slower / faster: x0.1, x0.25, x0.5, normal, x1.5, x2, x3, x5, x10, x20, x50; any value from the F9 slider |
 | **Ctrl+B** | Hitboxes on/off: active collision shapes of monsters (red); your hunter's (blue) from the F9 menu |
-| **F9** | SharpPluginLoader's menu, HunterTools section: Hunter (copy, godmode, stamina, infinite ammo, auto fire, fire speed), Monsters (health slider, freeze, kill, next target, freeze all, kill all, bullet time, speed, hitboxes), Saved positions (named, per map, Go/Delete; kept in `%APPDATA%\HunterTools\positions.json`), Damage (your hits: raw, element, status, stun, part breaking, element of every hit; monster hits on you: damage, element and blights, status, stun; right-click a slider resets it), Monster weapons (experimental: shell, owner, aim, height, ahead, interval, fire, auto-fire), Mantles (no cooldown, never run out), Camera (field of view 50-160%, distance 50-400%), Window, open by default (show, key hints, background and text opacity, reset) |
+| **F9** | SharpPluginLoader's menu, HunterTools section: Hunter (copy, godmode, stamina, infinite ammo, auto fire, fire speed), Monsters (health slider, freeze, kill, next target, freeze all, kill all, bullet time, speed, hitboxes), Saved positions (named, per map, Go/Delete; kept in `%APPDATA%\HunterTools\positions.json`), Damage (your hits: all damage, raw, element, status, stun, part breaking, element of every hit; monster hits on you: all damage taken, damage, element and blights, status, stun; right-click a slider resets it), Monster weapons (experimental: shell, owner, aim, height, ahead, interval, fire, auto-fire), Mantles (no cooldown, never run out), Camera (field of view 50-160%, distance 50-400%), Window, open by default (show, key hints, background and text opacity, reset) |
 
 The hotkeys use the physical keys, so they are the same on AZERTY and
 QWERTY. Turning flight off drops your hunter where it is.
 
 ## How it works
+
+All damage (0.13.0) multiplies the health a monster loses (All damage) or your hunter loses (All damage taken), whatever the hit: melee, bowgun and bow shots, element, blights. It works in the two health routines HunterTools already hooks for godmode (adjust at +0x1216880, set at +0x1216940, bytes checked): a negative adjust is multiplied, a lowering set has its drop multiplied (not twice when the set comes from an adjust). Monsters are recognised by their health component (monster+0x7670), your hunter by player+0x7630. The per-type sliders below it scale attack data and do not reach shots (projectiles have their own attack data); the loader log says how many hits each scan adjusted. In someone else's session the monsters' health is the host's: whether a guest's scaled hits count there is not known yet.
 
 Fire speed (0.12.0): while the left mouse button is held with a light or heavy bowgun in hand (game in front, no ImGui window using the mouse), hunter speed is multiplied by this factor (1 to 20), so recoil and reload play faster and the gun fires more often; walking is not sped up unless you fire. Anything done while the button is held is sped up too.
 
@@ -138,6 +140,8 @@ First-time setup (both folders are git-ignored):
 projects used for reading; see `references.lock.json`.
 
 ## Status
+
+0.13.0, 2026-12-06: All damage and All damage taken (final health lost, any hit) after x100 raw changed nothing in a joined session. Not tried in game: solo first, then as a guest.
 
 0.12.1, 2026-12-06: hold < for a free mouse cursor (`FreeCursor.cs`, same behaviour in BeTheMonster and MonsterSpawner). The cursor-centring flag Gui+0x147A8 is set only after the instruction that reads it (exe+0x4898F0) is checked. Auto fire and fire speed pause while < is held.
 

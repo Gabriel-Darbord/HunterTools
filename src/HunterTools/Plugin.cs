@@ -121,6 +121,19 @@ public sealed partial class Plugin : IPlugin
 
         var player = CurrentPlayer();
         _guard?.Protect(_godmode && player is not null && TryReadPointer(player.Instance + 0x7630, out var health) ? health : 0);
+        if (_guard is not null)
+        {
+            float dealt = _dealtAll, taken = _takenAll;
+            nint playerHealth = 0;
+            nint[] monsterHealth = [];
+            if (dealt != 1 || taken != 1)
+            {
+                if (taken != 1 && player is not null) TryReadPointer(player.Instance + 0x7630, out playerHealth);
+                if (dealt != 1)
+                    monsterHealth = Monster.GetAllMonsters().Select(m => m.Instance != 0 && TryReadPointer(m.Instance + 0x7670, out var h) ? h : 0).Where(h => h != 0).ToArray();
+            }
+            _guard.Scale(playerHealth, monsterHealth, dealt, taken);
+        }
 
         if (godKey)
         {

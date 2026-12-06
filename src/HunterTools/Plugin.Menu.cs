@@ -142,6 +142,10 @@ public sealed partial class Plugin
         if (ImGui.CollapsingHeader("Damage##HunterTools"))
         {
             ImGui.TextColored(Dim, "Your hits");
+            float dealtAll = _dealtAll;
+            ImGui.SetNextItemWidth(220);
+            if (ImGui.SliderFloat("All damage##out", ref dealtAll, 0, ToolRules.MaxDamageFactor, "x%.2f", ImGuiSliderFlags.Logarithmic)) _dealtAll = ToolRules.DamageFactor(MathF.Abs(dealtAll - 1) < .02f ? 1 : dealtAll);
+            if (ImGui.IsItemClicked(ImGuiMouseButton.Right)) _dealtAll = 1;
             DamageSlider(false, Stat.Raw, "Raw##out");
             DamageSlider(false, Stat.Element, "Element##out");
             DamageSlider(false, Stat.Status, "Status buildup##out");
@@ -151,6 +155,10 @@ public sealed partial class Plugin
             ImGui.SetNextItemWidth(220);
             if (ImGui.Combo("Element of every hit##out", ref element, ElementChoices, ElementChoices.Length)) { _elementOverride = element - 1; _damageDirty = true; }
             ImGui.TextColored(Dim, "Monster hits on you");
+            float takenAll = _takenAll;
+            ImGui.SetNextItemWidth(220);
+            if (ImGui.SliderFloat("All damage taken##in", ref takenAll, 0, ToolRules.MaxDamageFactor, "x%.2f", ImGuiSliderFlags.Logarithmic)) _takenAll = ToolRules.DamageFactor(MathF.Abs(takenAll - 1) < .02f ? 1 : takenAll);
+            if (ImGui.IsItemClicked(ImGuiMouseButton.Right)) _takenAll = 1;
             DamageSlider(true, Stat.Raw, "Damage taken##in");
             DamageSlider(true, Stat.Element, "Element and blights taken##in");
             DamageSlider(true, Stat.Status, "Status taken##in");

@@ -41,6 +41,8 @@ public sealed partial class Plugin
     // [0..4] your hits, [5..9] monsters' hits on you; index = (int)Stat (+5).
     private readonly float[] _damageFactors = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1];
     private volatile int _elementOverride = -1;  // -1: the move's own element
+    // All damage (0.13.0): final health lost by monsters / by your hunter, through HealthGuard.
+    private volatile float _dealtAll = 1, _takenAll = 1;
     private volatile bool _damageDirty;
     private volatile string _damageStatus = "";
     private long _damageNextScan;
@@ -54,7 +56,7 @@ public sealed partial class Plugin
 
     private bool DamageChanged
     {
-        get { for (int i = 0; i < _damageFactors.Length; i++) if (_damageFactors[i] != 1) return true; return _elementOverride >= 0; }
+        get { for (int i = 0; i < _damageFactors.Length; i++) if (_damageFactors[i] != 1) return true; return _elementOverride >= 0 || _dealtAll != 1 || _takenAll != 1; }
     }
 
     private void SetDamageFactor(bool incoming, Stat stat, float factor)
@@ -67,6 +69,7 @@ public sealed partial class Plugin
     {
         for (int i = 0; i < _damageFactors.Length; i++) Volatile.Write(ref _damageFactors[i], 1);
         _elementOverride = -1;
+        _dealtAll = _takenAll = 1;
         _damageDirty = true;
     }
 
@@ -118,6 +121,7 @@ public sealed partial class Plugin
                     if (ApplyDamage(param.Instance, incoming)) { if (incoming) theirs++; else yours++; }
                 }
             }
+        if (dirty && DamageChanged) Log.Info($"[HunterTools] Damage scan: {yours} of your hits, {theirs} monster hits adjusted (attack data of your hunter, your weapon and {Monster.GetAllMonsters().Count()} monsters; bowgun and bow shots are not in it).");
         // Params no longer reachable: forget them (their resource may be gone).
         foreach (var gone in _params.Keys.Where(k => !seen.Contains(k)).ToArray()) _params.Remove(gone);
         _damageStatus = DamageChanged ? $"{yours} of your hits, {theirs} monster hits adjusted" : "";
@@ -158,6 +162,8 @@ public sealed partial class Plugin
     private string DamageSummary()
     {
         var parts = new List<string>();
+        if (_dealtAll != 1) parts.Add($"all dealt x{_dealtAll:0.##}");
+        if (_takenAll != 1) parts.Add($"all taken x{_takenAll:0.##}");
         string[] names = ["raw", "element", "status", "stun", "breaks"];
         for (int i = 0; i < 5; i++)
         {
