@@ -110,6 +110,8 @@ public static class ToolRules
     // Motion blend frames at hunter speed x factor (a blend of 0 stays a cut).
     public static float ScaleBlend(float frames, float factor) =>
         float.IsFinite(frames) && frames > 0 && float.IsFinite(factor) && factor > 0 && factor != 1 ? frames / factor : frames;
+    // Bowgun clip entry: clip size 0 to 99, loaded rounds within it.
+    public static bool PlausibleClip(int loaded, int clip) => clip is >= 0 and <= 99 && loaded >= 0 && loaded <= clip;
     // F9 speed sliders: clamped to the ladder's ends, close to 1 snaps to normal.
     public static float SpeedFactor(float value) =>
         !float.IsFinite(value) ? 1 : MathF.Abs(value - 1) < .02f ? 1 : Math.Clamp(value, MinSpeed, MaxSpeed);

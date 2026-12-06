@@ -133,6 +133,7 @@ public sealed partial class Plugin : IPlugin
         UpdatePositions();
         UpdateCamera();
         UpdateTools(player);
+        UpdateAmmo(player);
         UpdateMonsters();
         RunRequests(player);
         UpdateDamage(player);
