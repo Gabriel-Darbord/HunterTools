@@ -83,7 +83,7 @@ public sealed partial class Plugin
             }
             if (ImGui.Checkbox("Infinite stamina", ref stamina)) _requests.Enqueue(_ => ToggleStamina());
             bool clip = _bottomlessClip;
-            if (ImGui.Checkbox("Bottomless bowgun clip (no reload)", ref clip)) _requests.Enqueue(_ => ToggleBottomlessClip());
+            if (ImGui.Checkbox("Infinite ammo", ref clip)) _requests.Enqueue(_ => ToggleBottomlessClip());
             if (_bottomlessClip && _ammoStatus is { Length: > 0 } ammoStatus) { ImGui.SameLine(); ImGui.TextColored(Dim, ammoStatus); }
             float hunterSpeed = _hunterSpeed;
             if (SpeedSlider("Hunter speed (Ctrl+R)##hunter-speed", ref hunterSpeed, ToolRules.MinSpeed, ToolRules.MaxSpeed))
