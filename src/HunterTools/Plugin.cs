@@ -149,8 +149,9 @@ public sealed partial class Plugin : IPlugin
         UpdatePositions();
         UpdateCamera();
         UpdateTools(player);
+        UpdateAutoFire(player, focused);   // before the refill: it watches the clip drop
         UpdateAmmo(player);
-        UpdateAutoFire(player, focused);
+        RememberLoaded(player);
         UpdateMonsters();
         RunRequests(player);
         UpdateDamage(player);

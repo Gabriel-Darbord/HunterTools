@@ -5,10 +5,13 @@ namespace HunterTools;
 // Auto fire: while you hold the left mouse button, the button is released and
 // pressed again for you, so a bowgun keeps firing without clicking. Only
 // Windows input (SendInput), nothing in the game's memory.
-// 0.11.1: no set rate. The plugin alternates release and press on successive
-// game frames, so every frame the game reads a new press or a release and a
-// shot goes off as soon as the gun accepts one (recoil, reload and hunter speed
-// decide the pace, not a timer).
+// 0.13.1: no set rate, and each press is held until the gun fires. The
+// physical press counts as the first one; once the plugin sees a shot (the
+// loaded ammo count drops) the button is released, held up for at least two
+// frames and 30 ms, then pressed again. A press with no shot seen is released
+// after 200 ms (recoil, reload, or ammo the plugin cannot read), so the pace is
+// the gun's own. (0.11.1 alternated press and release every frame, which the
+// game never took as a shot.)
 // The physical button is followed with a low-level mouse hook on its own
 // thread: our own clicks carry a marker (dwExtraInfo) and are ignored there,
 // so a release you make is always seen.
@@ -40,7 +43,13 @@ internal sealed class RapidFire : IDisposable
     private readonly HookProc _proc;        // kept alive while the hook exists
     private readonly Thread _hookThread;
     private volatile bool _held;
-    private bool _pressedByUs, _releasedByUs;
+    private enum State { Idle, Pressed, Released }
+    private const long MinPhaseMs = 30, PressTimeoutMs = 200;
+    private const int MinPhaseFrames = 2;
+    private State _state;
+    private bool _pressedByUs;
+    private long _since;
+    private int _frames;
     private uint _hookThreadId;
     private nint _hook;
     public volatile string Error = "";
@@ -58,19 +67,40 @@ internal sealed class RapidFire : IDisposable
     // The physical left button, whatever our own clicks did.
     public bool Held => _held;
 
-    // Game thread, once a frame. While allowed and held: release on one frame,
-    // press on the next. Otherwise make sure no press of ours is left down.
-    public void Frame(bool allowed)
+    // Game thread, once a frame; shot: the gun fired since the last frame.
+    // While allowed and held: keep the press until a shot (or the timeout),
+    // then release, then press again. Otherwise give the button back to the
+    // hand: no press of ours left down, no release of ours left up.
+    public void Frame(bool allowed, bool shot)
     {
+        long now = Environment.TickCount64;
         if (allowed && _held)
         {
-            if (!_releasedByUs) { Send(MOUSEEVENTF_LEFTUP); _releasedByUs = true; _pressedByUs = false; }
-            else { Send(MOUSEEVENTF_LEFTDOWN); _releasedByUs = false; _pressedByUs = true; Interlocked.Increment(ref Clicks); }
+            _frames++;
+            long elapsed = now - _since;
+            switch (_state)
+            {
+                case State.Idle:          // the physical press is the first one
+                    Enter(State.Pressed, now);
+                    break;
+                case State.Pressed when (shot || elapsed >= PressTimeoutMs) && elapsed >= MinPhaseMs && _frames >= MinPhaseFrames:
+                    Send(MOUSEEVENTF_LEFTUP); _pressedByUs = false;
+                    Enter(State.Released, now);
+                    break;
+                case State.Released when elapsed >= MinPhaseMs && _frames >= MinPhaseFrames:
+                    Send(MOUSEEVENTF_LEFTDOWN); _pressedByUs = true; Interlocked.Increment(ref Clicks);
+                    Enter(State.Pressed, now);
+                    break;
+            }
             return;
         }
-        if (_pressedByUs && !_held) Send(MOUSEEVENTF_LEFTUP);
-        _pressedByUs = _releasedByUs = false;
+        if (_state == State.Released && _held) Send(MOUSEEVENTF_LEFTDOWN);   // still held by hand: press it back
+        else if (_pressedByUs && !_held) Send(MOUSEEVENTF_LEFTUP);
+        _pressedByUs = false;
+        _state = State.Idle;
     }
+
+    private void Enter(State state, long now) { _state = state; _since = now; _frames = 0; }
 
     private void HookLoop(ManualResetEventSlim ready)
     {

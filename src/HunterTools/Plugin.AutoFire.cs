@@ -17,6 +17,9 @@ public sealed partial class Plugin
     private volatile float _fireSpeed = 1;
     private volatile bool _firing;
     private RapidFire? _rapid;
+    private int _shotAmmo = -1, _shotLoaded;
+    private bool _shot;
+    private int _shots;
 
     private void ToggleAutoFire()
     {
@@ -24,9 +27,13 @@ public sealed partial class Plugin
         Say(_autoFire ? "Auto fire on: hold the left mouse button." : "Auto fire off.");
     }
 
-    // Game thread.
+    // Game thread, before UpdateAmmo: a shot is a drop of the equipped ammo's
+    // loaded count since RememberLoaded (after the refill) last frame.
+    // Same HunterPie layout as Plugin.Ammo; read only.
     private void UpdateAutoFire(Player? player, bool focused)
     {
+        _shot = ReadLoaded(player, out int ammo, out int loaded) && ammo == _shotAmmo && loaded < _shotLoaded;
+        if (_shot) _shots++;
         bool bowgun = player?.CurrentWeaponType is WeaponType.LightBowgun or WeaponType.HeavyBowgun;
         bool allowed = bowgun && focused && !_imguiWantsMouse && !_cursor.Held;   // not while < frees the cursor
         // The physical button: the hook's view while auto fire runs (our own clicks change the key state).
@@ -40,7 +47,29 @@ public sealed partial class Plugin
         try { _rapid ??= new RapidFire(); }
         catch (Exception error) { _autoFire = false; Say($"Auto fire unavailable: {error.Message}"); return; }
         if (_rapid.Error.Length > 0) { var reason = _rapid.Error; _rapid.Dispose(); _rapid = null; _autoFire = false; Say($"Auto fire off: {reason}."); Log.Error($"[HunterTools] Auto fire: {reason}"); return; }
-        _rapid.Frame(allowed);
+        _rapid.Frame(allowed, _shot);
+    }
+
+    // Game thread, after UpdateAmmo.
+    private void RememberLoaded(Player? player)
+    {
+        if (ReadLoaded(player, out _shotAmmo, out _shotLoaded)) return;
+        _shotAmmo = -1;
+    }
+
+    private static bool ReadLoaded(Player? player, out int ammo, out int loaded)
+    {
+        ammo = -1; loaded = 0;
+        if (player?.CurrentWeaponType is not (WeaponType.LightBowgun or WeaponType.HeavyBowgun)) return false;
+        if (!TryChain(player.Instance, [0x98, 0x10, 0x70, 0x18, 0x550], 0x236C, out var mechanics)) return false;
+        Span<byte> bytes = stackalloc byte[AmmoEntrySize];
+        if (!TryReadBytes(mechanics + EquippedAmmo + 8, bytes[..4])) return false;
+        int index = BitConverter.ToInt32(bytes);
+        if (index is < 0 or >= AmmoEntries || !TryReadBytes(mechanics + AmmoList + index * AmmoEntrySize, bytes)) return false;
+        int count = BitConverter.ToInt32(bytes[8..]), clip = BitConverter.ToInt32(bytes[0x10..]);
+        if (!ToolRules.PlausibleClip(count, clip) || clip == 0) return false;
+        ammo = index; loaded = count;
+        return true;
     }
 
     private const int VkLeftButton = 0x01;

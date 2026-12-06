@@ -47,7 +47,7 @@ All damage (0.13.0) multiplies the health a monster loses (All damage) or your h
 
 Fire speed (0.12.0): while the left mouse button is held with a light or heavy bowgun in hand (game in front, no ImGui window using the mouse), hunter speed is multiplied by this factor (1 to 20), so recoil and reload play faster and the gun fires more often; walking is not sped up unless you fire. Anything done while the button is held is sped up too.
 
-Auto fire (0.11.0): while the left mouse button is held with a light or heavy bowgun in hand, HunterTools releases and presses it again on alternate game frames (since 0.11.1; 0.11.0 used a set rate), through Windows' SendInput, so a shot goes off as soon as the gun accepts one and the pace follows recoil, reload and hunter speed; nothing in the game's memory. The physical button is followed by a low-level mouse hook on its own thread, which ignores HunterTools' own clicks (marked through dwExtraInfo). No clicks while the game is in the background or an ImGui window (F9 menu, a mod window) uses the mouse. Mouse only: a controller's trigger is not repeated.
+Auto fire (0.11.0): while the left mouse button is held with a light or heavy bowgun in hand, HunterTools releases and presses it again through Windows' SendInput. Since 0.13.1 each press is held until the gun fires: your own press is the first, and when the equipped ammo's loaded count drops (read only, Plugin.Ammo's HunterPie layout; read before Infinite ammo refills the clip) the button goes up for at least two frames and 30 ms, then down again. A press with no shot seen is released after 200 ms (recoil, reload, ammo it cannot read). The pace follows the gun, recoil, reload and hunter speed; the status row counts the shots seen. (0.11.1 flipped the button every frame and the game fired nothing.) The physical button is followed by a low-level mouse hook on its own thread, which ignores HunterTools' own clicks (marked through dwExtraInfo). No clicks while the game is in the background or an ImGui window (F9 menu, a mod window) uses the mouse. Mouse only: a controller's trigger is not repeated.
 
 Infinite ammo (0.10.0) keeps the loaded clip of every ammo type full, so light and heavy bowguns never reload. Layout from HunterPie-legacy (MIT, map 421631, like the mantles): weapon mechanics at `*(*(*(*(*(player+0x98)+0x10)+0x70)+0x18)+0x550)+0x236C`, 40 ammo entries of 0x18 bytes from +0x34 (+0x8 loaded, +0xC total, +0x10 clip size), equipped ammo at +0x454 (+0x8 entry index). All values are read safely and checked before any write; two seconds of unexpected values turn the option off. The pouch count is not changed. Special ammo (0.10.1): light bowgun Wyvernblast regeneration timer (+0x4E0, up to 60 s) held at 59.9 so mines come back at once up to the game's maximum (count +0x4DC); heavy bowgun (type at -0x18) Wyvernheart rounds (-0x14) held at 50, Wyvernsnipe recharge (-0xC, counts up to 80) set to 80 so it ends at once.
 
@@ -140,6 +140,8 @@ First-time setup (both folders are git-ignored):
 projects used for reading; see `references.lock.json`.
 
 ## Status
+
+0.13.1, 2026-12-06: auto fire holds each press until a shot is seen (0.11.1-0.13.0 kept you from firing at all). Not tried in game: hold the left button with normal, rapid and spread ammo, with and without infinite ammo; the status row should count shots.
 
 0.13.0, 2026-12-06: All damage and All damage taken (final health lost, any hit) after x100 raw changed nothing in a joined session. Not tried in game: solo first, then as a guest.
 
