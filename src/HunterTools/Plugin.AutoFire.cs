@@ -9,7 +9,6 @@ namespace HunterTools;
 public sealed partial class Plugin
 {
     private volatile bool _autoFire;
-    private volatile float _autoFireRate = 10;
     private volatile bool _imguiWantsMouse;
     private RapidFire? _rapid;
 
@@ -31,7 +30,7 @@ public sealed partial class Plugin
         catch (Exception error) { _autoFire = false; Say($"Auto fire unavailable: {error.Message}"); return; }
         if (_rapid.Error.Length > 0) { var reason = _rapid.Error; _rapid.Dispose(); _rapid = null; _autoFire = false; Say($"Auto fire off: {reason}."); Log.Error($"[HunterTools] Auto fire: {reason}"); return; }
         bool bowgun = player?.CurrentWeaponType is WeaponType.LightBowgun or WeaponType.HeavyBowgun;
-        _rapid.Allow(bowgun && focused && !_imguiWantsMouse, _autoFireRate);
+        _rapid.Frame(bowgun && focused && !_imguiWantsMouse);
     }
 
     private void RestoreAutoFire()

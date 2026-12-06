@@ -112,9 +112,6 @@ public static class ToolRules
         float.IsFinite(frames) && frames > 0 && float.IsFinite(factor) && factor > 0 && factor != 1 ? frames / factor : frames;
     // Bowgun clip entry: clip size 0 to 99, loaded rounds within it.
     public static bool PlausibleClip(int loaded, int clip) => clip is >= 0 and <= 99 && loaded >= 0 && loaded <= clip;
-    // Auto fire rate, clicks per second.
-    public const float MinAutoFireRate = 2, MaxAutoFireRate = 20;
-    public static float AutoFireRate(float value) => float.IsFinite(value) ? Math.Clamp(value, MinAutoFireRate, MaxAutoFireRate) : 10;
     // F9 speed sliders: clamped to the ladder's ends, close to 1 snaps to normal.
     public static float SpeedFactor(float value) =>
         !float.IsFinite(value) ? 1 : MathF.Abs(value - 1) < .02f ? 1 : Math.Clamp(value, MinSpeed, MaxSpeed);

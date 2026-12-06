@@ -42,7 +42,7 @@ QWERTY. Turning flight off drops your hunter where it is.
 
 ## How it works
 
-Auto fire (0.11.0): while the left mouse button is held with a light or heavy bowgun in hand, HunterTools releases and presses it again at the chosen rate (2 to 20 per second, default 10), like an auto-clicker, through Windows' SendInput; nothing in the game's memory. The physical button is followed by a low-level mouse hook on its own thread, which ignores HunterTools' own clicks (marked through dwExtraInfo). No clicks while the game is in the background or an ImGui window (F9 menu, a mod window) uses the mouse. Mouse only: a controller's trigger is not repeated.
+Auto fire (0.11.0): while the left mouse button is held with a light or heavy bowgun in hand, HunterTools releases and presses it again on alternate game frames (since 0.11.1; 0.11.0 used a set rate), through Windows' SendInput, so a shot goes off as soon as the gun accepts one and the pace follows recoil, reload and hunter speed; nothing in the game's memory. The physical button is followed by a low-level mouse hook on its own thread, which ignores HunterTools' own clicks (marked through dwExtraInfo). No clicks while the game is in the background or an ImGui window (F9 menu, a mod window) uses the mouse. Mouse only: a controller's trigger is not repeated.
 
 Infinite ammo (0.10.0) keeps the loaded clip of every ammo type full, so light and heavy bowguns never reload. Layout from HunterPie-legacy (MIT, map 421631, like the mantles): weapon mechanics at `*(*(*(*(*(player+0x98)+0x10)+0x70)+0x18)+0x550)+0x236C`, 40 ammo entries of 0x18 bytes from +0x34 (+0x8 loaded, +0xC total, +0x10 clip size), equipped ammo at +0x454 (+0x8 entry index). All values are read safely and checked before any write; two seconds of unexpected values turn the option off. The pouch count is not changed. Special ammo (0.10.1): light bowgun Wyvernblast regeneration timer (+0x4E0, up to 60 s) held at 59.9 so mines come back at once up to the game's maximum (count +0x4DC); heavy bowgun (type at -0x18) Wyvernheart rounds (-0x14) held at 50, Wyvernsnipe recharge (-0xC, counts up to 80) set to 80 so it ends at once.
 
@@ -135,6 +135,8 @@ First-time setup (both folders are git-ignored):
 projects used for reading; see `references.lock.json`.
 
 ## Status
+
+0.11.1, 2026-12-06: auto fire has no set rate: it presses on every other game frame, so it fires as fast as the gun allows. Hunter speed shortens recoil and reload, so it raises the fire rate.
 
 0.11.0, 2026-12-06: auto fire (F9 Hunter section, rate slider, status row). Not tried in game: check that holding the left button keeps a bowgun firing, the rate that suits each ammo, and that menus opened with the button held do not get clicked.
 

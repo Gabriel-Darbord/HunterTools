@@ -2,14 +2,16 @@ using System.Runtime.InteropServices;
 
 namespace HunterTools;
 
-// Auto fire (0.11.0): while you hold the left mouse button, the button is
-// released and pressed again for you at a steady rate, like an auto-clicker,
-// so a bowgun keeps firing without clicking. Only Windows input (SendInput),
-// nothing in the game's memory.
+// Auto fire: while you hold the left mouse button, the button is released and
+// pressed again for you, so a bowgun keeps firing without clicking. Only
+// Windows input (SendInput), nothing in the game's memory.
+// 0.11.1: no set rate. The plugin alternates release and press on successive
+// game frames, so every frame the game reads a new press or a release and a
+// shot goes off as soon as the gun accepts one (recoil, reload and hunter speed
+// decide the pace, not a timer).
 // The physical button is followed with a low-level mouse hook on its own
 // thread: our own clicks carry a marker (dwExtraInfo) and are ignored there,
-// so a release you make is always seen. The plugin says when clicking is
-// allowed (option on, bowgun in hand, game in front, no menu using the mouse).
+// so a release you make is always seen.
 internal sealed class RapidFire : IDisposable
 {
     private const int WH_MOUSE_LL = 14, WM_LBUTTONDOWN = 0x0201, WM_LBUTTONUP = 0x0202, WM_QUIT = 0x0012;
@@ -36,10 +38,9 @@ internal sealed class RapidFire : IDisposable
     [DllImport("kernel32.dll")] private static extern nint GetModuleHandleW(string? name);
 
     private readonly HookProc _proc;        // kept alive while the hook exists
-    private readonly Thread _hookThread, _clickThread;
-    private volatile bool _held, _allowed, _stopping;
-    private volatile int _interval = 100;   // ms per click cycle
-    private volatile bool _pressedByUs;
+    private readonly Thread _hookThread;
+    private volatile bool _held;
+    private bool _pressedByUs, _releasedByUs;
     private uint _hookThreadId;
     private nint _hook;
     public volatile string Error = "";
@@ -52,14 +53,23 @@ internal sealed class RapidFire : IDisposable
         _hookThread = new Thread(() => HookLoop(ready)) { IsBackground = true, Name = "HunterTools auto fire hook" };
         _hookThread.Start();
         ready.Wait(2000);
-        _clickThread = new Thread(ClickLoop) { IsBackground = true, Name = "HunterTools auto fire" };
-        _clickThread.Start();
     }
 
-    public void Allow(bool allowed, float clicksPerSecond)
+    // The physical left button, whatever our own clicks did.
+    public bool Held => _held;
+
+    // Game thread, once a frame. While allowed and held: release on one frame,
+    // press on the next. Otherwise make sure no press of ours is left down.
+    public void Frame(bool allowed)
     {
-        _interval = (int)Math.Clamp(1000 / ToolRules.AutoFireRate(clicksPerSecond), 25, 1000);
-        _allowed = allowed;
+        if (allowed && _held)
+        {
+            if (!_releasedByUs) { Send(MOUSEEVENTF_LEFTUP); _releasedByUs = true; _pressedByUs = false; }
+            else { Send(MOUSEEVENTF_LEFTDOWN); _releasedByUs = false; _pressedByUs = true; Interlocked.Increment(ref Clicks); }
+            return;
+        }
+        if (_pressedByUs && !_held) Send(MOUSEEVENTF_LEFTUP);
+        _pressedByUs = _releasedByUs = false;
     }
 
     private void HookLoop(ManualResetEventSlim ready)
@@ -88,34 +98,6 @@ internal sealed class RapidFire : IDisposable
         return CallNextHookEx(0, code, wParam, lParam);
     }
 
-    private void ClickLoop()
-    {
-        long heldSince = 0;
-        while (!_stopping)
-        {
-            bool active = _held && _allowed;
-            if (!active)
-            {
-                heldSince = 0;
-                // Our last click left the button down after you let go: release it.
-                if (_pressedByUs && !_held) { Send(MOUSEEVENTF_LEFTUP); _pressedByUs = false; }
-                Thread.Sleep(10);
-                continue;
-            }
-            if (heldSince == 0) { heldSince = Environment.TickCount64; Thread.Sleep(10); continue; }
-            // Your own press fires the first shot; clicks start after one interval.
-            if (Environment.TickCount64 - heldSince < _interval) { Thread.Sleep(5); continue; }
-            int half = Math.Max(10, _interval / 2);
-            Send(MOUSEEVENTF_LEFTUP);
-            Thread.Sleep(half);
-            if (!_held || !_allowed || _stopping) { _pressedByUs = false; continue; }
-            Send(MOUSEEVENTF_LEFTDOWN);
-            _pressedByUs = true;
-            Interlocked.Increment(ref Clicks);
-            Thread.Sleep(half);
-        }
-    }
-
     private void Send(uint flags)
     {
         var input = new Input[] { new() { Type = 0, Mouse = new MouseInput { Flags = flags, ExtraInfo = Marker } } };
@@ -124,9 +106,6 @@ internal sealed class RapidFire : IDisposable
 
     public void Dispose()
     {
-        _allowed = false;
-        _stopping = true;
-        _clickThread.Join(500);
         if (_pressedByUs && !_held) Send(MOUSEEVENTF_LEFTUP);
         if (_hookThreadId != 0) PostThreadMessageW(_hookThreadId, WM_QUIT, 0, 0);
         _hookThread.Join(500);
