@@ -9,14 +9,21 @@ namespace HunterTools;
 // the animation (root motion), so walking, running and every other motion of
 // the hunter play faster or slower; other hunters, the Palico and monsters
 // are untouched.
-// Write point: SharpPluginLoader's animation-layer update hook calls
-// OnEntityAnimationUpdate right before the game's own update, at the same
-// place it applies AnimationLayer.LockSpeed. TravelQuick (MIT, reference\)
-// shows that hold working on this layer, and that the speed must be set back
-// afterwards. Unlike a lock, this multiplies the game's speed, so hitstop and
-// slow motions keep their shape. If the game does not refresh the value
-// between updates, our own last write is recognised and not multiplied again.
-// A layer that another plugin holds (LockedSpeed) is left alone.
+// Write point (0.9.1): SharpPluginLoader's speed hold (AnimationLayer.
+// LockSpeed), set from OnUpdate; the loader writes it to the layer right before
+// each of its updates. TravelQuick (MIT, reference\) holds the same layer the
+// same way. The hold is the game's own speed x factor: after each update the
+// layer's speed is read back, and a value other than our hold is the game's
+// new speed (an action change, hitstop), so hitstop and slow motions keep
+// their shape, one frame late at most. A hold set by another plugin is left
+// alone. On a factor of 1, on unload or when the layer changes, the hold is
+// removed and the game's speed written back.
+// 0.4.0 to 0.9.0 wrote the speed from OnEntityAnimationUpdate. Subscribing to
+// that event makes SharpPluginLoader read +0x55B8 of the owner of EVERY
+// animation layer in the game (owner.CurrentAnimation) and +0xE27C of the
+// layer, whatever the object: on 2026-12-06 that read hit unmapped memory
+// (AccessViolation in AnimationLayerComponent.UpdateHook) and the game closed.
+// HunterTools no longer subscribes to it.
 public sealed partial class Plugin
 {
     private volatile float _hunterSpeed = 1;
@@ -39,6 +46,7 @@ public sealed partial class Plugin
     private void UpdateHunterSpeed(Player? player)
     {
         _speedPlayer = player?.Instance ?? 0;
+        ApplyHunterSpeed(player);
         if (player is null || _hunterSpeed == 1 || _seenActions.Count >= 200) return;
         try
         {
@@ -52,18 +60,47 @@ public sealed partial class Plugin
         catch (Exception error) { Log.Error($"[HunterTools] action name not read: {error.Message}"); _seenActions.Add((-1, -1)); }
     }
 
-    // Unload: no animation update will reach this plugin again, so undo our
-    // last write directly if it is still in place.
+    // Game thread: the hold on the local hunter's layer, kept at the game's
+    // speed x factor.
+    private void ApplyHunterSpeed(Player? player)
+    {
+        float factor = _hunterSpeed;
+        if (player is null) { ReleaseSpeed(null); return; }
+        if (factor == 1 && _speedLayer == 0) return;
+        var layer = player.AnimationLayer;
+        if (layer is null || layer.Instance == 0) { ReleaseSpeed(null); return; }
+        if (layer.Instance != _speedLayer) ReleaseSpeed(null);
+        var held = layer.LockedSpeed;
+        bool ours = _speedLayer == layer.Instance && held is { } h && MathF.Abs(h - _speedWritten) < 1e-5f;
+        if (held is not null && !ours) { _speedLayer = 0; _speedWritten = float.NaN; return; }   // another plugin's hold
+        float current = layer.Speed;
+        float baseSpeed = ours && MathF.Abs(current - _speedWritten) < 1e-5f ? _speedBase : current;
+        _speedBase = baseSpeed;
+        if (factor == 1) { ReleaseSpeed(layer); return; }
+        if (!float.IsFinite(baseSpeed) || baseSpeed < 0 || baseSpeed > 10) return;
+        _speedLayer = layer.Instance;
+        _speedWritten = baseSpeed * factor;
+        layer.LockSpeed(_speedWritten);
+    }
+
+    // Takes our hold off and, if the layer still plays at it, writes the game's speed back.
+    private void ReleaseSpeed(AnimationLayerComponent? layer)
+    {
+        if (_speedLayer == 0) return;
+        var ours = layer is not null && layer.Instance == _speedLayer ? layer : new AnimationLayerComponent(_speedLayer);
+        if (ours.LockedSpeed is { } held && MathF.Abs(held - _speedWritten) < 1e-5f)
+        {
+            ours.UnlockSpeed();
+            if (layer is not null && MathF.Abs(layer.Speed - _speedWritten) < 1e-5f && float.IsFinite(_speedBase)) layer.Speed = _speedBase;
+        }
+        _speedLayer = 0; _speedWritten = float.NaN;
+    }
+
+    // Unload: hold off, game speed back on the live layer.
     private void RestoreHunterSpeed()
     {
         _hunterSpeed = 1;
-        try
-        {
-            var player = CurrentPlayer();
-            var layer = player?.AnimationLayer;
-            if (layer is not null && layer.Instance == _speedLayer && layer.LockedSpeed is null && MathF.Abs(layer.Speed - _speedWritten) < 1e-5f)
-                layer.Speed = _speedBase;
-        }
+        try { ReleaseSpeed(CurrentPlayer()?.AnimationLayer); }
         catch (Exception error) { Log.Error($"[HunterTools] Hunter speed not restored: {error.Message}"); }
         _speedLayer = 0; _speedWritten = float.NaN;
     }
@@ -76,28 +113,5 @@ public sealed partial class Plugin
     {
         if (entity.Instance == 0 || entity.Instance != _speedPlayer) return;
         interFrame = ToolRules.ScaleBlend(interFrame, _hunterSpeed);
-    }
-
-    public void OnEntityAnimationUpdate(Entity entity, AnimationId currentAnimation, float deltaTime)
-    {
-        if (entity.Instance == 0 || entity.Instance != _speedPlayer) return;
-        float factor = _hunterSpeed;
-        if (factor == 1 && _speedLayer == 0) return;
-        var layer = entity.AnimationLayer;
-        if (layer is null || layer.LockedSpeed is not null) return;
-
-        float current = layer.Speed;
-        if (layer.Instance != _speedLayer) { _speedLayer = layer.Instance; _speedWritten = float.NaN; }
-        float baseSpeed = MathF.Abs(current - _speedWritten) < 1e-5f ? _speedBase : current;
-        _speedBase = baseSpeed;
-        if (factor == 1)
-        {
-            // Back to normal: undo our last write if it is still in place, then let go.
-            if (MathF.Abs(current - _speedWritten) < 1e-5f) layer.Speed = baseSpeed;
-            _speedLayer = 0; _speedWritten = float.NaN;
-            return;
-        }
-        if (!float.IsFinite(baseSpeed) || baseSpeed < 0 || baseSpeed > 10) return;
-        layer.Speed = _speedWritten = baseSpeed * factor;
     }
 }
