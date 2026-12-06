@@ -1,24 +1,21 @@
-using System.Numerics;
+using System.Diagnostics;
 using SharpPluginLoader.Core;
 using SharpPluginLoader.Core.View;
 
 namespace HunterTools;
 
-// Camera field of view and distance (experimental), on the main viewport's
-// uCamera (SharpPluginLoader: FieldOfView +0x144 in radians, Position and
-// Target as the freecam uses them). The game's camera writes these every
-// frame, so HunterTools scales the game's own values each frame from OnUpdate:
-// field of view x factor, eye moved along the target-to-eye line x factor.
-// If a value still equals our last write, the game did not refresh it and it
-// is not scaled again. Whether the scaled values are the ones drawn depends on
-// the order of the game's camera update and OnUpdate: not tried in game yet.
-// Off during freecam; set back when the factors return to 1 or on unload.
+// Camera field of view and distance. 0.5.0 to 0.8.0 wrote the camera's fields
+// from OnUpdate, which runs before the game's camera update: the game
+// overwrote them every frame and nothing showed. Since 0.9.0 CameraLens
+// changes them only while the game builds the view and projection matrices.
+// The hooks exist only while a factor is not 1 (BeTheMonster's camera preview
+// hooks the same view functions: with both on, the second one refuses).
+// Off during freecam.
 public sealed partial class Plugin
 {
     private volatile float _fovFactor = 1, _distanceFactor = 1;
-    private nint _cameraWritten;
-    private float _fovBase, _fovWritten = float.NaN;
-    private Vector3 _eyeBase, _eyeWritten = new(float.NaN);
+    private CameraLens? _lens;
+    private volatile string _cameraStatus = "";
 
     private void SetCameraFactors(float fov, float distance)
     {
@@ -26,37 +23,26 @@ public sealed partial class Plugin
         _distanceFactor = Math.Clamp(distance, ToolRules.MinDistanceFactor, ToolRules.MaxDistanceFactor);
     }
 
+    // Game thread.
     private void UpdateCamera()
     {
-        float fovFactor = _fovFactor, distanceFactor = _distanceFactor;
-        if (_freecam is not null || (fovFactor == 1 && distanceFactor == 1 && _cameraWritten == 0)) return;
-        var camera = CameraSystem.MainViewport.Camera;
-        if (camera is null || !camera.Is("uCamera")) { _cameraWritten = 0; return; }
-        if (camera.Instance != _cameraWritten) { _fovWritten = float.NaN; _eyeWritten = new(float.NaN); }
-
-        float fov = camera.FieldOfView;
-        float fovBase = MathF.Abs(fov - _fovWritten) < 1e-6f ? _fovBase : fov;
-        Vector3 eye = camera.Position, target = camera.Target;
-        Vector3 eyeBase = Vector3.Distance(eye, _eyeWritten) < .01f ? _eyeBase : eye;
-        _fovBase = fovBase; _eyeBase = eyeBase;
-
-        if (fovFactor == 1 && distanceFactor == 1)
+        float fov = _fovFactor, distance = _distanceFactor;
+        if (_freecam is not null || (fov == 1 && distance == 1))
         {
-            // Back to normal: undo our last writes if they are still in place.
-            if (MathF.Abs(fov - _fovWritten) < 1e-6f) camera.FieldOfView = fovBase;
-            if (Vector3.Distance(eye, _eyeWritten) < .01f) camera.Position = eyeBase;
-            _cameraWritten = 0; _fovWritten = float.NaN; _eyeWritten = new(float.NaN);
+            if (_lens is not null) { _lens.Dispose(); _lens = null; }
+            _cameraStatus = "";
             return;
         }
-        _cameraWritten = camera.Instance;
-        if (ToolRules.PlausibleFov(fovBase)) camera.FieldOfView = _fovWritten = ToolRules.ScaleFov(fovBase, fovFactor);
-        if (FlightRules.Finite(eyeBase) && FlightRules.Finite(target) && Vector3.Distance(eyeBase, target) is > 1 and < 10000)
-            camera.Position = _eyeWritten = target + (eyeBase - target) * distanceFactor;
+        _lens ??= new CameraLens(Process.GetCurrentProcess().MainModule!.BaseAddress);
+        if (_lens.Apply(CameraSystem.MainViewport.Camera, fov, distance, out var reason)) { _cameraStatus = ""; return; }
+        if (_cameraStatus != reason) Log.Warn($"[HunterTools] Camera tweak unavailable: {reason}");
+        _cameraStatus = reason;
     }
 
     private void RestoreCamera()
     {
         _fovFactor = _distanceFactor = 1;
-        try { UpdateCamera(); } catch (Exception error) { Log.Error($"[HunterTools] Camera not restored: {error.Message}"); }
+        try { _lens?.Dispose(); } catch (Exception error) { Log.Error($"[HunterTools] Camera hooks not removed: {error.Message}"); }
+        _lens = null;
     }
 }

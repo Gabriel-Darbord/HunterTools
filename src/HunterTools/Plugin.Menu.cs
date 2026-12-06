@@ -223,7 +223,7 @@ public sealed partial class Plugin
             if (status.Length > 0) ImGui.TextColored(Dim, status);
         }
 
-        if (ImGui.CollapsingHeader("Camera (experimental)##HunterTools"))
+        if (ImGui.CollapsingHeader("Camera##HunterTools"))
         {
             float fov = _fovFactor * 100, distance = _distanceFactor * 100;
             ImGui.SetNextItemWidth(220);
@@ -233,6 +233,7 @@ public sealed partial class Plugin
             if (changed) SetCameraFactors(MathF.Abs(fov - 100) < 1 ? 1 : fov / 100, MathF.Abs(distance - 100) < 1 ? 1 : distance / 100);
             if (ImGui.Button("Reset camera")) SetCameraFactors(1, 1);
             if (_freecam is not null) { ImGui.SameLine(); ImGui.TextColored(Faint, "paused during freecam"); }
+            else if (_cameraStatus is { Length: > 0 } cameraStatus) { ImGui.SameLine(); ImGui.TextColored(Faint, cameraStatus); }
         }
 
         if (ImGui.CollapsingHeader("Window##HunterTools", ImGuiTreeNodeFlags.DefaultOpen))

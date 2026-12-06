@@ -211,7 +211,7 @@ public static class ToolRules
     }
 
     // Camera: factors on the game's own field of view and distance.
-    public const float MinFovFactor = .5f, MaxFovFactor = 1.6f, MinDistanceFactor = .5f, MaxDistanceFactor = 2.5f;
+    public const float MinFovFactor = .5f, MaxFovFactor = 1.6f, MinDistanceFactor = .5f, MaxDistanceFactor = 4;
     public static bool PlausibleFov(float radians) => float.IsFinite(radians) && radians > .05f && radians < 3f;
     public static float ScaleFov(float radians, float factor) => Math.Clamp(radians * factor, .17f, 2.6f);
 
