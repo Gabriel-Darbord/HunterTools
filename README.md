@@ -145,6 +145,8 @@ projects used for reading; see `references.lock.json`.
 
 0.13.0, 2026-12-06: All damage and All damage taken (final health lost, any hit) after x100 raw changed nothing in a joined session. Not tried in game: solo first, then as a guest.
 
+0.13.2, 2026-12-06: hold < frees the cursor again: an invisible full-screen window behind all others (shared by the three mods) makes SharpPluginLoader's mouse hook stop the re-centring at the right moment of the frame. 0.12.1-0.13.1 wrote the flag from the render thread, too late: the cursor stayed in place.
+
 0.12.1, 2026-12-06: hold < for a free mouse cursor (`FreeCursor.cs`, same behaviour in BeTheMonster and MonsterSpawner). The cursor-centring flag Gui+0x147A8 is set only after the instruction that reads it (exe+0x4898F0) is checked. Auto fire and fire speed pause while < is held.
 
 0.12.0, 2026-12-06: fire speed (F9 Hunter section, status row). Not tried in game: check the fire rate at x2 and x5, with and without auto fire.
