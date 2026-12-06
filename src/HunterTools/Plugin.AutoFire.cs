@@ -28,7 +28,7 @@ public sealed partial class Plugin
     private void UpdateAutoFire(Player? player, bool focused)
     {
         bool bowgun = player?.CurrentWeaponType is WeaponType.LightBowgun or WeaponType.HeavyBowgun;
-        bool allowed = bowgun && focused && !_imguiWantsMouse;
+        bool allowed = bowgun && focused && !_imguiWantsMouse && !_cursor.Held;   // not while < frees the cursor
         // The physical button: the hook's view while auto fire runs (our own clicks change the key state).
         bool held = _rapid is { } rapid ? rapid.Held : Down(VkLeftButton);
         _firing = allowed && held && _fireSpeed != 1;

@@ -28,6 +28,7 @@ public sealed partial class Plugin : IPlugin
     private bool _godmode, _visible = true, _stamina;
 
     private readonly FlightMotor _flight = new();
+    private readonly FreeCursor _cursor = new();
     private volatile float _flightSpeed = 1;
     private nint _heldPlayer;        // hunter whose update we paused (freecam)
     private nint _flyingPlayer;      // hunter being flown
@@ -107,6 +108,7 @@ public sealed partial class Plugin : IPlugin
     private void Update(float delta)
     {
         bool focused = GameHasFocus();
+        _cursor.Poll(focused);
         bool ctrl = focused && Down(VkControl);
         if (Edge(VkInsert, focused)) SetVisible(!_visible);
         bool shift = focused && Down(VkShift);

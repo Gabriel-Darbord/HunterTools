@@ -32,6 +32,7 @@ friends who know.
 | **Ctrl+End** | Kill the target monster |
 | **Ctrl+Shift+J** / **Ctrl+Shift+End** | Freeze/unfreeze all monsters / kill all monsters |
 | **Ctrl+O** / **Ctrl+Shift+O** | Monster weapons (experimental): the target monster fires one shell of the weapon you hold / auto-fire on/off |
+| **Hold <** | Free mouse cursor, to click any mod window without the F9 menu (same key in BeTheMonster and MonsterSpawner) |
 | **Ctrl+U** | Bullet time on/off: every monster at x0.25, your hunter at normal speed |
 | **Ctrl+M** / **Ctrl+Shift+M** | All monsters one step slower / faster: x0.1, x0.25, x0.5, normal, x1.5, x2, x3, x5, x10, x20, x50; any value from the F9 slider |
 | **Ctrl+B** | Hitboxes on/off: active collision shapes of monsters (red); your hunter's (blue) from the F9 menu |
@@ -137,6 +138,8 @@ First-time setup (both folders are git-ignored):
 projects used for reading; see `references.lock.json`.
 
 ## Status
+
+0.12.1, 2026-12-06: hold < for a free mouse cursor (`FreeCursor.cs`, same behaviour in BeTheMonster and MonsterSpawner). The cursor-centring flag Gui+0x147A8 is set only after the instruction that reads it (exe+0x4898F0) is checked. Auto fire and fire speed pause while < is held.
 
 0.12.0, 2026-12-06: fire speed (F9 Hunter section, status row). Not tried in game: check the fire rate at x2 and x5, with and without auto fire.
 

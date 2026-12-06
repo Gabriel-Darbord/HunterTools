@@ -117,6 +117,7 @@ public sealed partial class Plugin
     public void OnImGuiFreeRender()
     {
         _imguiWantsMouse = ImGui.GetIO().WantCaptureMouse;
+        _cursor.Render();
         if (_clipboard is { } text) { _clipboard = null; ImGui.SetClipboardText(text); }
         var rows = _rows;
         if (rows.Length == 0) return;
