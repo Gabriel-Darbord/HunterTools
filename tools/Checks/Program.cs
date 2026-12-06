@@ -95,6 +95,7 @@ Require(ToolRules.StepSpeed(.5f, 1) == 1 && ToolRules.StepSpeed(2, -1) == 1.5f &
 Require(ToolRules.SpeedFactor(1.01f) == 1 && ToolRules.SpeedFactor(500) == 50 && ToolRules.SpeedFactor(0) == .1f && ToolRules.SpeedFactor(float.NaN) == 1 && ToolRules.SpeedFactor(7) == 7, "Speed sliders");
 Require(ToolRules.ScaleBlend(10, 2) == 5 && ToolRules.ScaleBlend(10, .5f) == 20 && ToolRules.ScaleBlend(0, 2) == 0 && ToolRules.ScaleBlend(10, 0) == 10 && ToolRules.ScaleBlend(-1, 2) == -1, "Blend frames");
 Require(ToolRules.PlausibleClip(3, 6) && ToolRules.PlausibleClip(0, 0) && !ToolRules.PlausibleClip(7, 6) && !ToolRules.PlausibleClip(-1, 6) && !ToolRules.PlausibleClip(0, 500), "Bowgun clip");
+Require(ToolRules.AutoFireRate(50) == 20 && ToolRules.AutoFireRate(0) == 2 && ToolRules.AutoFireRate(float.NaN) == 10 && ToolRules.AutoFireRate(8) == 8, "Auto fire rate");
 Require(ToolRules.FlightSpeed(100) == 20 && ToolRules.FlightSpeed(0) == .25f && ToolRules.FlightSpeed(float.NaN) == 1 && ToolRules.FlightSpeed(4) == 4, "Flight speed");
 Require(ToolRules.PlausibleSpeed(1) && !ToolRules.PlausibleSpeed(0) && !ToolRules.PlausibleSpeed(float.NaN) && !ToolRules.PlausibleSpeed(50), "Speed sanity");
 Require(ToolRules.PlausibleVital(150) && !ToolRules.PlausibleVital(0) && !ToolRules.PlausibleVital(1e9f) && !ToolRules.PlausibleVital(float.NaN), "Vital sanity");

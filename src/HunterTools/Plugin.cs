@@ -57,6 +57,7 @@ public sealed partial class Plugin : IPlugin
             EndFreecam("unload");
             EndFlight("unload");
             RestoreHunterSpeed();
+            RestoreAutoFire();
             RestoreCamera();
             try { RestoreMonsters(); } catch (Exception error) { Log.Error($"[HunterTools] Monster restore failed: {error.Message}"); }
             RestoreDamage(CurrentPlayer());
@@ -134,6 +135,7 @@ public sealed partial class Plugin : IPlugin
         UpdateCamera();
         UpdateTools(player);
         UpdateAmmo(player);
+        UpdateAutoFire(player, focused);
         UpdateMonsters();
         RunRequests(player);
         UpdateDamage(player);

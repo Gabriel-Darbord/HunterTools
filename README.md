@@ -35,12 +35,14 @@ friends who know.
 | **Ctrl+U** | Bullet time on/off: every monster at x0.25, your hunter at normal speed |
 | **Ctrl+M** / **Ctrl+Shift+M** | All monsters one step slower / faster: x0.1, x0.25, x0.5, normal, x1.5, x2, x3, x5, x10, x20, x50; any value from the F9 slider |
 | **Ctrl+B** | Hitboxes on/off: active collision shapes of monsters (red); your hunter's (blue) from the F9 menu |
-| **F9** | SharpPluginLoader's menu, HunterTools section: Hunter (copy, godmode, stamina, infinite ammo), Monsters (health slider, freeze, kill, next target, freeze all, kill all, bullet time, speed, hitboxes), Saved positions (named, per map, Go/Delete; kept in `%APPDATA%\HunterTools\positions.json`), Damage (your hits: raw, element, status, stun, part breaking, element of every hit; monster hits on you: damage, element and blights, status, stun; right-click a slider resets it), Monster weapons (experimental: shell, owner, aim, height, ahead, interval, fire, auto-fire), Mantles (no cooldown, never run out), Camera (field of view 50-160%, distance 50-400%), Window, open by default (show, key hints, background and text opacity, reset) |
+| **F9** | SharpPluginLoader's menu, HunterTools section: Hunter (copy, godmode, stamina, infinite ammo, auto fire), Monsters (health slider, freeze, kill, next target, freeze all, kill all, bullet time, speed, hitboxes), Saved positions (named, per map, Go/Delete; kept in `%APPDATA%\HunterTools\positions.json`), Damage (your hits: raw, element, status, stun, part breaking, element of every hit; monster hits on you: damage, element and blights, status, stun; right-click a slider resets it), Monster weapons (experimental: shell, owner, aim, height, ahead, interval, fire, auto-fire), Mantles (no cooldown, never run out), Camera (field of view 50-160%, distance 50-400%), Window, open by default (show, key hints, background and text opacity, reset) |
 
 The hotkeys use the physical keys, so they are the same on AZERTY and
 QWERTY. Turning flight off drops your hunter where it is.
 
 ## How it works
+
+Auto fire (0.11.0): while the left mouse button is held with a light or heavy bowgun in hand, HunterTools releases and presses it again at the chosen rate (2 to 20 per second, default 10), like an auto-clicker, through Windows' SendInput; nothing in the game's memory. The physical button is followed by a low-level mouse hook on its own thread, which ignores HunterTools' own clicks (marked through dwExtraInfo). No clicks while the game is in the background or an ImGui window (F9 menu, a mod window) uses the mouse. Mouse only: a controller's trigger is not repeated.
 
 Infinite ammo (0.10.0) keeps the loaded clip of every ammo type full, so light and heavy bowguns never reload. Layout from HunterPie-legacy (MIT, map 421631, like the mantles): weapon mechanics at `*(*(*(*(*(player+0x98)+0x10)+0x70)+0x18)+0x550)+0x236C`, 40 ammo entries of 0x18 bytes from +0x34 (+0x8 loaded, +0xC total, +0x10 clip size), equipped ammo at +0x454 (+0x8 entry index). All values are read safely and checked before any write; two seconds of unexpected values turn the option off. The pouch count is not changed. Special ammo (0.10.1): light bowgun Wyvernblast regeneration timer (+0x4E0, up to 60 s) held at 59.9 so mines come back at once up to the game's maximum (count +0x4DC); heavy bowgun (type at -0x18) Wyvernheart rounds (-0x14) held at 50, Wyvernsnipe recharge (-0xC, counts up to 80) set to 80 so it ends at once.
 
@@ -133,6 +135,8 @@ First-time setup (both folders are git-ignored):
 projects used for reading; see `references.lock.json`.
 
 ## Status
+
+0.11.0, 2026-12-06: auto fire (F9 Hunter section, rate slider, status row). Not tried in game: check that holding the left button keeps a bowgun firing, the rate that suits each ammo, and that menus opened with the button held do not get clicked.
 
 0.10.1, 2026-12-06: the option is called Infinite ammo and covers special ammo (Wyvernblast, Wyvernheart, Wyvernsnipe). Not tried in game: check each special ammo, the Wyvernsnipe recharge especially (the direction of its timer is read from HunterPie's display code).
 

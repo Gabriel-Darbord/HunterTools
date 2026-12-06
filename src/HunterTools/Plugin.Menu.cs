@@ -85,6 +85,15 @@ public sealed partial class Plugin
             bool clip = _bottomlessClip;
             if (ImGui.Checkbox("Infinite ammo", ref clip)) _requests.Enqueue(_ => ToggleBottomlessClip());
             if (_bottomlessClip && _ammoStatus is { Length: > 0 } ammoStatus) { ImGui.SameLine(); ImGui.TextColored(Dim, ammoStatus); }
+            bool autoFire = _autoFire;
+            if (ImGui.Checkbox("Auto fire", ref autoFire)) _requests.Enqueue(_ => ToggleAutoFire());
+            if (_autoFire)
+            {
+                ImGui.SameLine();
+                float rate = _autoFireRate;
+                ImGui.SetNextItemWidth(140);
+                if (ImGui.SliderFloat("##auto-fire-rate", ref rate, ToolRules.MinAutoFireRate, ToolRules.MaxAutoFireRate, "%.0f shots/s")) _autoFireRate = ToolRules.AutoFireRate(rate);
+            }
             float hunterSpeed = _hunterSpeed;
             if (SpeedSlider("Hunter speed (Ctrl+R)##hunter-speed", ref hunterSpeed, ToolRules.MinSpeed, ToolRules.MaxSpeed))
             {
