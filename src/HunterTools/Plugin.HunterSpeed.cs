@@ -36,6 +36,8 @@ namespace HunterTools;
 public sealed partial class Plugin
 {
     private volatile float _hunterSpeed = 1;
+    // Hunter speed x fire speed while firing a bowgun (Plugin.AutoFire).
+    private float EffectiveHunterSpeed => Math.Min(ToolRules.MaxSpeed * ToolRules.MaxFireSpeed, _hunterSpeed * (_firing ? _fireSpeed : 1));
     private nint _speedPlayer;            // local hunter, set on the game thread
     private nint _speedLayer;             // layer we last wrote to
     private float _speedBase = 1, _speedWritten = float.NaN;
@@ -73,7 +75,7 @@ public sealed partial class Plugin
     // speed x factor.
     private void ApplyHunterSpeed(Player? player)
     {
-        float factor = _hunterSpeed;
+        float factor = EffectiveHunterSpeed;
         if (player is null) { ReleaseSpeed(null); return; }
         if (factor == 1 && _speedLayer == 0) return;
         var layer = player.AnimationLayer;
@@ -211,6 +213,6 @@ public sealed partial class Plugin
     public void OnEntityAnimation(Entity entity, ref AnimationId animationId, ref float startFrame, ref float interFrame)
     {
         if (entity.Instance == 0 || entity.Instance != _speedPlayer) return;
-        interFrame = ToolRules.ScaleBlend(interFrame, _hunterSpeed);
+        interFrame = ToolRules.ScaleBlend(interFrame, EffectiveHunterSpeed);
     }
 }

@@ -35,12 +35,14 @@ friends who know.
 | **Ctrl+U** | Bullet time on/off: every monster at x0.25, your hunter at normal speed |
 | **Ctrl+M** / **Ctrl+Shift+M** | All monsters one step slower / faster: x0.1, x0.25, x0.5, normal, x1.5, x2, x3, x5, x10, x20, x50; any value from the F9 slider |
 | **Ctrl+B** | Hitboxes on/off: active collision shapes of monsters (red); your hunter's (blue) from the F9 menu |
-| **F9** | SharpPluginLoader's menu, HunterTools section: Hunter (copy, godmode, stamina, infinite ammo, auto fire), Monsters (health slider, freeze, kill, next target, freeze all, kill all, bullet time, speed, hitboxes), Saved positions (named, per map, Go/Delete; kept in `%APPDATA%\HunterTools\positions.json`), Damage (your hits: raw, element, status, stun, part breaking, element of every hit; monster hits on you: damage, element and blights, status, stun; right-click a slider resets it), Monster weapons (experimental: shell, owner, aim, height, ahead, interval, fire, auto-fire), Mantles (no cooldown, never run out), Camera (field of view 50-160%, distance 50-400%), Window, open by default (show, key hints, background and text opacity, reset) |
+| **F9** | SharpPluginLoader's menu, HunterTools section: Hunter (copy, godmode, stamina, infinite ammo, auto fire, fire speed), Monsters (health slider, freeze, kill, next target, freeze all, kill all, bullet time, speed, hitboxes), Saved positions (named, per map, Go/Delete; kept in `%APPDATA%\HunterTools\positions.json`), Damage (your hits: raw, element, status, stun, part breaking, element of every hit; monster hits on you: damage, element and blights, status, stun; right-click a slider resets it), Monster weapons (experimental: shell, owner, aim, height, ahead, interval, fire, auto-fire), Mantles (no cooldown, never run out), Camera (field of view 50-160%, distance 50-400%), Window, open by default (show, key hints, background and text opacity, reset) |
 
 The hotkeys use the physical keys, so they are the same on AZERTY and
 QWERTY. Turning flight off drops your hunter where it is.
 
 ## How it works
+
+Fire speed (0.12.0): while the left mouse button is held with a light or heavy bowgun in hand (game in front, no ImGui window using the mouse), hunter speed is multiplied by this factor (1 to 20), so recoil and reload play faster and the gun fires more often; walking is not sped up unless you fire. Anything done while the button is held is sped up too.
 
 Auto fire (0.11.0): while the left mouse button is held with a light or heavy bowgun in hand, HunterTools releases and presses it again on alternate game frames (since 0.11.1; 0.11.0 used a set rate), through Windows' SendInput, so a shot goes off as soon as the gun accepts one and the pace follows recoil, reload and hunter speed; nothing in the game's memory. The physical button is followed by a low-level mouse hook on its own thread, which ignores HunterTools' own clicks (marked through dwExtraInfo). No clicks while the game is in the background or an ImGui window (F9 menu, a mod window) uses the mouse. Mouse only: a controller's trigger is not repeated.
 
@@ -135,6 +137,8 @@ First-time setup (both folders are git-ignored):
 projects used for reading; see `references.lock.json`.
 
 ## Status
+
+0.12.0, 2026-12-06: fire speed (F9 Hunter section, status row). Not tried in game: check the fire rate at x2 and x5, with and without auto fire.
 
 0.11.1, 2026-12-06: auto fire has no set rate: it presses on every other game frame, so it fires as fast as the gun allows. Hunter speed shortens recoil and reload, so it raises the fire rate.
 

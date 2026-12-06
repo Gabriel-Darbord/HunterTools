@@ -87,6 +87,8 @@ public sealed partial class Plugin
             if (_bottomlessClip && _ammoStatus is { Length: > 0 } ammoStatus) { ImGui.SameLine(); ImGui.TextColored(Dim, ammoStatus); }
             bool autoFire = _autoFire;
             if (ImGui.Checkbox("Auto fire", ref autoFire)) _requests.Enqueue(_ => ToggleAutoFire());
+            float fireSpeed = _fireSpeed;
+            if (SpeedSlider("Fire speed##fire-speed", ref fireSpeed, 1, ToolRules.MaxFireSpeed)) _fireSpeed = ToolRules.FireSpeed(fireSpeed);
             float hunterSpeed = _hunterSpeed;
             if (SpeedSlider("Hunter speed (Ctrl+R)##hunter-speed", ref hunterSpeed, ToolRules.MinSpeed, ToolRules.MaxSpeed))
             {
