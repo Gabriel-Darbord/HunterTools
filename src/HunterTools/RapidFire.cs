@@ -1,143 +1,95 @@
 using System.Runtime.InteropServices;
+using SharpPluginLoader.Core;
+using SharpPluginLoader.Core.Memory;
 
 namespace HunterTools;
 
-// Auto fire: while you hold the left mouse button, the button is released and
-// pressed again for you, so a bowgun keeps firing without clicking. Only
-// Windows input (SendInput), nothing in the game's memory.
-// 0.13.1: no set rate, and each press is held until the gun fires. The
-// physical press counts as the first one; once the plugin sees a shot (the
-// loaded ammo count drops) the button is released, held up for at least two
-// frames and 30 ms, then pressed again. A press with no shot seen is released
-// after 200 ms (recoil, reload, or ammo the plugin cannot read), so the pace is
-// the gun's own. (0.11.1 alternated press and release every frame, which the
-// game never took as a shot.)
-// The physical button is followed with a low-level mouse hook on its own
-// thread: our own clicks carry a marker (dwExtraInfo) and are ignored there,
-// so a release you make is always seen.
+// Auto fire: while you hold the left mouse button with a bowgun, the game is
+// shown the button released for a moment after each shot, then pressed again,
+// so the gun keeps firing without clicking.
+// 0.13.3: no more Windows input. Clicks sent with SendInput (0.11.0-0.13.2)
+// never reached the gun: the game reads the mouse through DirectInput, which
+// merges every mouse, so a synthetic release did not end the real mouse's
+// press and only the first shot went off. Now the release is written where
+// the game itself reads the button: sMhMouse+0x108, the combat buttons, bit 0
+// the left one, the byte SharpPluginLoader clears to keep clicks over its
+// windows from the game (Core Renderer.cs, its sMhMouse update hook). This
+// class hooks the same update, the sMhMouse singleton's virtual function 6
+// (singleton checked by its DTI name), after the loader's hook: the button
+// state is read once the update ran, and bit 0 is cleared on release frames.
+// The press is held until the gun fires (the loaded count drops) or 200 ms
+// pass, then the release lasts at least two updates and 30 ms. The pace is the
+// gun's own: recoil, reload and hunter speed decide it.
 internal sealed class RapidFire : IDisposable
 {
-    private const int WH_MOUSE_LL = 14, WM_LBUTTONDOWN = 0x0201, WM_LBUTTONUP = 0x0202, WM_QUIT = 0x0012;
-    private const uint MOUSEEVENTF_LEFTDOWN = 0x0002, MOUSEEVENTF_LEFTUP = 0x0004;
-    private static readonly nint Marker = unchecked((nint)0x48544F4F4C534146);   // "HTOOLSAF"
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MouseHook { public int X, Y; public uint MouseData, Flags, Time; public nint ExtraInfo; }
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MouseInput { public int Dx, Dy; public uint MouseData, Flags, Time; public nint ExtraInfo; }
-    [StructLayout(LayoutKind.Sequential)]
-    private struct Input { public uint Type; public MouseInput Mouse; }
-    [StructLayout(LayoutKind.Sequential)]
-    private struct Message { public nint Window; public uint Id; public nint W, L; public uint Time; public int X, Y; }
-    private delegate nint HookProc(int code, nint wParam, nint lParam);
-
-    [DllImport("user32.dll", SetLastError = true)] private static extern nint SetWindowsHookExW(int id, HookProc proc, nint module, uint thread);
-    [DllImport("user32.dll")] private static extern bool UnhookWindowsHookEx(nint hook);
-    [DllImport("user32.dll")] private static extern nint CallNextHookEx(nint hook, int code, nint wParam, nint lParam);
-    [DllImport("user32.dll")] private static extern int GetMessageW(out Message message, nint window, uint min, uint max);
-    [DllImport("user32.dll")] private static extern bool PostThreadMessageW(uint thread, uint message, nint w, nint l);
-    [DllImport("user32.dll", SetLastError = true)] private static extern uint SendInput(uint count, Input[] inputs, int size);
-    [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
-    [DllImport("kernel32.dll")] private static extern nint GetModuleHandleW(string? name);
-
-    private readonly HookProc _proc;        // kept alive while the hook exists
-    private readonly Thread _hookThread;
-    private volatile bool _held;
-    private enum State { Idle, Pressed, Released }
+    private const int CombatButtons = 0x108;
     private const long MinPhaseMs = 30, PressTimeoutMs = 200;
     private const int MinPhaseFrames = 2;
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate void MouseUpdate(nint mouse);
+
+    private enum State { Idle, Pressed, Released }
+    private readonly Hook<MouseUpdate> _hook;
+    private volatile bool _held, _release;
     private State _state;
-    private bool _pressedByUs;
     private long _since;
     private int _frames;
-    private uint _hookThreadId;
-    private nint _hook;
-    public volatile string Error = "";
-    public int Clicks;
+    public int Updates, Clicks;
 
     public RapidFire()
     {
-        _proc = Hook;
-        var ready = new ManualResetEventSlim();
-        _hookThread = new Thread(() => HookLoop(ready)) { IsBackground = true, Name = "HunterTools auto fire hook" };
-        _hookThread.Start();
-        ready.Wait(2000);
+        var mouse = SingletonManager.GetSingleton("sMhMouse");
+        if (mouse is null || mouse.Instance == 0) throw new InvalidOperationException("mouse data not found");
+        if (!mouse.Is("sMhMouse")) throw new InvalidDataException("mouse data is not sMhMouse");
+        _hook = Hook.Create<MouseUpdate>(mouse.GetVirtualFunction(6), Update);
     }
 
-    // The physical left button, whatever our own clicks did.
+    // The left button as the game saw it at the last update, before any release of ours.
     public bool Held => _held;
+
+    private void Update(nint mouse)
+    {
+        _hook.Original(mouse);
+        try
+        {
+            Interlocked.Increment(ref Updates);
+            ref byte buttons = ref MemoryUtil.GetRef<byte>(mouse + CombatButtons);
+            _held = (buttons & 1) != 0;
+            if (_release) buttons &= 0xFE;
+        }
+        catch { _release = false; }
+    }
 
     // Game thread, once a frame; shot: the gun fired since the last frame.
     // While allowed and held: keep the press until a shot (or the timeout),
-    // then release, then press again. Otherwise give the button back to the
-    // hand: no press of ours left down, no release of ours left up.
+    // then show a release, then the press again.
     public void Frame(bool allowed, bool shot)
     {
         long now = Environment.TickCount64;
-        if (allowed && _held)
+        if (!allowed || !_held) { _state = State.Idle; _release = false; return; }
+        _frames++;
+        long elapsed = now - _since;
+        switch (_state)
         {
-            _frames++;
-            long elapsed = now - _since;
-            switch (_state)
-            {
-                case State.Idle:          // the physical press is the first one
-                    Enter(State.Pressed, now);
-                    break;
-                case State.Pressed when (shot || elapsed >= PressTimeoutMs) && elapsed >= MinPhaseMs && _frames >= MinPhaseFrames:
-                    Send(MOUSEEVENTF_LEFTUP); _pressedByUs = false;
-                    Enter(State.Released, now);
-                    break;
-                case State.Released when elapsed >= MinPhaseMs && _frames >= MinPhaseFrames:
-                    Send(MOUSEEVENTF_LEFTDOWN); _pressedByUs = true; Interlocked.Increment(ref Clicks);
-                    Enter(State.Pressed, now);
-                    break;
-            }
-            return;
+            case State.Idle:          // your own press is the first one
+                Enter(State.Pressed, now);
+                break;
+            case State.Pressed when (shot || elapsed >= PressTimeoutMs) && elapsed >= MinPhaseMs && _frames >= MinPhaseFrames:
+                Enter(State.Released, now);
+                break;
+            case State.Released when elapsed >= MinPhaseMs && _frames >= MinPhaseFrames:
+                Interlocked.Increment(ref Clicks);
+                Enter(State.Pressed, now);
+                break;
         }
-        if (_state == State.Released && _held) Send(MOUSEEVENTF_LEFTDOWN);   // still held by hand: press it back
-        else if (_pressedByUs && !_held) Send(MOUSEEVENTF_LEFTUP);
-        _pressedByUs = false;
-        _state = State.Idle;
+        _release = _state == State.Released;
     }
 
     private void Enter(State state, long now) { _state = state; _since = now; _frames = 0; }
 
-    private void HookLoop(ManualResetEventSlim ready)
-    {
-        _hookThreadId = GetCurrentThreadId();
-        _hook = SetWindowsHookExW(WH_MOUSE_LL, _proc, GetModuleHandleW(null), 0);
-        if (_hook == 0) Error = $"mouse hook refused ({Marshal.GetLastWin32Error()})";
-        ready.Set();
-        if (_hook == 0) return;
-        while (GetMessageW(out _, 0, 0, 0) > 0) { }
-        UnhookWindowsHookEx(_hook);
-        _hook = 0;
-    }
-
-    private nint Hook(int code, nint wParam, nint lParam)
-    {
-        if (code >= 0)
-        {
-            var info = Marshal.PtrToStructure<MouseHook>(lParam);
-            if (info.ExtraInfo != Marker)
-            {
-                if (wParam == WM_LBUTTONDOWN) _held = true;
-                else if (wParam == WM_LBUTTONUP) _held = false;
-            }
-        }
-        return CallNextHookEx(0, code, wParam, lParam);
-    }
-
-    private void Send(uint flags)
-    {
-        var input = new Input[] { new() { Type = 0, Mouse = new MouseInput { Flags = flags, ExtraInfo = Marker } } };
-        if (SendInput(1, input, Marshal.SizeOf<Input>()) != 1) Error = $"click refused ({Marshal.GetLastWin32Error()})";
-    }
-
     public void Dispose()
     {
-        if (_pressedByUs && !_held) Send(MOUSEEVENTF_LEFTUP);
-        if (_hookThreadId != 0) PostThreadMessageW(_hookThreadId, WM_QUIT, 0, 0);
-        _hookThread.Join(500);
+        _release = false;
+        _hook.Dispose();
     }
 }
