@@ -17,8 +17,8 @@ public sealed partial class Plugin
     private volatile float _fireSpeed = 1;
     private volatile bool _firing;
     private RapidFire? _rapid;
-    private int _shotAmmo = -1, _shotLoaded;
-    private bool _shot;
+    private ToolRules.BowgunShot _lastShot = ToolRules.BowgunShot.None;
+    private bool _shot, _holding;
     private int _shots;
 
     private void ToggleAutoFire()
@@ -32,37 +32,47 @@ public sealed partial class Plugin
     // Same HunterPie layout as Plugin.Ammo; read only.
     private void UpdateAutoFire(Player? player, bool focused)
     {
-        _shot = ReadLoaded(player, out int ammo, out int loaded) && ammo == _shotAmmo && loaded < _shotLoaded;
+        var now = ReadShot(player);
+        _shot = ToolRules.ShotFired(_lastShot, now);
+        _holding = ToolRules.HeartFiring(_lastShot, now);
         if (_shot) _shots++;
         bool bowgun = player?.CurrentWeaponType is WeaponType.LightBowgun or WeaponType.HeavyBowgun;
         bool allowed = bowgun && focused && !_imguiWantsMouse && !_cursor.Held;   // not while < frees the cursor
         _firing = allowed && Down(VkLeftButton) && _fireSpeed != 1;
-        if (!_autoFire) { _rapid?.Frame(false, false); return; }   // the hook stays, passing the button through
+        if (!_autoFire) { _rapid?.Frame(false, false, false, 1); return; }   // the hook stays, passing the button through
         try { _rapid ??= new RapidFire(); }
         catch (Exception error) { _autoFire = false; Say($"Auto fire unavailable: {error.Message}"); Log.Error($"[HunterTools] Auto fire: {error}"); return; }
-        _rapid.Frame(allowed, _shot);
+        _rapid.Frame(allowed, _shot, _holding, EffectiveHunterSpeed);
     }
 
     // Game thread, after UpdateAmmo.
-    private void RememberLoaded(Player? player)
-    {
-        if (ReadLoaded(player, out _shotAmmo, out _shotLoaded)) return;
-        _shotAmmo = -1;
-    }
+    private void RememberLoaded(Player? player) => _lastShot = ReadShot(player);
 
-    private static bool ReadLoaded(Player? player, out int ammo, out int loaded)
+    // Read only; each part is left unknown when its values are implausible.
+    private static ToolRules.BowgunShot ReadShot(Player? player)
     {
-        ammo = -1; loaded = 0;
-        if (player?.CurrentWeaponType is not (WeaponType.LightBowgun or WeaponType.HeavyBowgun)) return false;
-        if (!TryChain(player.Instance, [0x98, 0x10, 0x70, 0x18, 0x550], 0x236C, out var mechanics)) return false;
+        var shot = ToolRules.BowgunShot.None;
+        var type = player?.CurrentWeaponType;
+        if (type is not (WeaponType.LightBowgun or WeaponType.HeavyBowgun)) return shot;
+        if (!TryChain(player!.Instance, [0x98, 0x10, 0x70, 0x18, 0x550], 0x236C, out var mechanics)) return shot;
         Span<byte> bytes = stackalloc byte[AmmoEntrySize];
-        if (!TryReadBytes(mechanics + EquippedAmmo + 8, bytes[..4])) return false;
-        int index = BitConverter.ToInt32(bytes);
-        if (index is < 0 or >= AmmoEntries || !TryReadBytes(mechanics + AmmoList + index * AmmoEntrySize, bytes)) return false;
-        int count = BitConverter.ToInt32(bytes[8..]), clip = BitConverter.ToInt32(bytes[0x10..]);
-        if (!ToolRules.PlausibleClip(count, clip) || clip == 0) return false;
-        ammo = index; loaded = count;
-        return true;
+        if (TryReadBytes(mechanics + EquippedAmmo + 8, bytes[..4]) && BitConverter.ToInt32(bytes) is var index and >= 0 and < AmmoEntries &&
+            TryReadBytes(mechanics + AmmoList + index * AmmoEntrySize, bytes))
+        {
+            int count = BitConverter.ToInt32(bytes[8..]), clip = BitConverter.ToInt32(bytes[0x10..]);
+            if (ToolRules.PlausibleClip(count, clip) && clip > 0) shot = shot with { Ammo = index, Loaded = count };
+        }
+        if (type == WeaponType.LightBowgun)
+        {
+            if (TryReadBytes(mechanics + 0x4DC, bytes[..4]) && BitConverter.ToInt32(bytes) is var mines and >= 0 and <= 10) shot = shot with { Mines = mines };
+            return shot;
+        }
+        if (!TryReadBytes(mechanics - 0x18, bytes[..0x10])) return shot;
+        int kind = BitConverter.ToInt32(bytes);
+        float heart = BitConverter.ToSingle(bytes[4..]), snipe = BitConverter.ToSingle(bytes[0xC..]);
+        if (kind == 1 && float.IsFinite(heart) && heart is >= 0 and <= 50) shot = shot with { Kind = 1, Heart = heart };
+        if (kind == 2 && float.IsFinite(snipe) && snipe is >= 0 and <= 80) shot = shot with { Kind = 2, Snipe = snipe };
+        return shot;
     }
 
     private const int VkLeftButton = 0x01;

@@ -43,21 +43,32 @@ public sealed partial class Plugin
 
     private static readonly string[] ElementChoices = ["the move's own", "none", "fire", "water", "ice", "thunder", "dragon"];
 
-    // Logarithmic speed slider: Ctrl+click types a value, right-click sets normal.
-    private static bool SpeedSlider(string label, ref float value, float min, float max)
+    // Every slider (Slider.cs): double-click or Ctrl+click types a value, right-click resets it.
+    private static bool Slider220(string label, ref float value, float min, float max, string format, float reset, ImGuiSliderFlags flags = ImGuiSliderFlags.None)
     {
         ImGui.SetNextItemWidth(220);
-        bool changed = ImGui.SliderFloat(label, ref value, min, max, "x%.2f", ImGuiSliderFlags.Logarithmic);
-        if (ImGui.IsItemClicked(ImGuiMouseButton.Right)) { value = 1; changed = true; }
-        return changed;
+        return Slider.Float(label, ref value, min, max, format, reset, flags);
     }
+
+    // Logarithmic speed slider, default x1.
+    private static bool SpeedSlider(string label, ref float value, float min, float max) =>
+        Slider220(label, ref value, min, max, "x%.2f", 1, ImGuiSliderFlags.Logarithmic);
+
+    private static bool FactorSlider(string label, ref float value) =>
+        Slider220(label, ref value, 0, ToolRules.MaxDamageFactor, "x%.2f", 1, ImGuiSliderFlags.Logarithmic);
 
     private void DamageSlider(bool incoming, Stat stat, string label)
     {
         float value = Volatile.Read(ref _damageFactors[(int)stat + (incoming ? 5 : 0)]);
-        ImGui.SetNextItemWidth(220);
-        if (ImGui.SliderFloat(label, ref value, 0, ToolRules.MaxDamageFactor, "x%.2f", ImGuiSliderFlags.Logarithmic)) SetDamageFactor(incoming, stat, MathF.Abs(value - 1) < .02f ? 1 : value);
-        if (ImGui.IsItemClicked(ImGuiMouseButton.Right)) SetDamageFactor(incoming, stat, 1);
+        if (FactorSlider(label, ref value)) SetDamageFactor(incoming, stat, MathF.Abs(value - 1) < .02f ? 1 : value);
+    }
+
+    private static bool ResetButton(string label)
+    {
+        ImGui.PushStyleColor(ImGuiCol.Text, Dim);
+        bool clicked = ImGui.SmallButton(label);
+        ImGui.PopStyleColor();
+        return clicked;
     }
 
     public void OnImGuiRender()
@@ -67,6 +78,10 @@ public sealed partial class Plugin
         ImGui.PushStyleColor(ImGuiCol.Header, new Vector4(.24f, .15f, .07f, 1));
         ImGui.PushStyleColor(ImGuiCol.HeaderHovered, new Vector4(.34f, .21f, .09f, 1));
         ImGui.PushStyleColor(ImGuiCol.HeaderActive, new Vector4(.44f, .27f, .11f, 1));
+
+        ImGui.TextColored(Faint, Slider.Hint);
+        ImGui.SameLine();
+        if (ResetButton("Reset all##HunterTools")) { _healthPercent = 50; _requests.Enqueue(ResetAll); }
 
         if (ImGui.CollapsingHeader("Hunter##HunterTools", ImGuiTreeNodeFlags.DefaultOpen))
         {
@@ -98,6 +113,7 @@ public sealed partial class Plugin
             float flightSpeed = _flightSpeed;
             if (SpeedSlider("Flight speed (Shift x3)##flight-speed", ref flightSpeed, ToolRules.MinFlightSpeed, ToolRules.MaxFlightSpeed))
                 _flightSpeed = ToolRules.FlightSpeed(flightSpeed);
+            if (ResetButton("Reset hunter")) _requests.Enqueue(_ => { ResetHunter(); Say("Hunter options reset."); });
         }
 
         if (ImGui.CollapsingHeader("Monsters##HunterTools", ImGuiTreeNodeFlags.DefaultOpen))
@@ -108,8 +124,7 @@ public sealed partial class Plugin
                 ImGui.TextColored(Dim, "Target");
                 ImGui.SameLine();
                 ImGui.TextColored(menu.Frozen ? Accent : ValueColor, $"{menu.Target}, {menu.HealthPercent:0}%{(menu.Frozen ? ", frozen" : "")}");
-                ImGui.SetNextItemWidth(220);
-                ImGui.SliderFloat("##health", ref _healthPercent, 1, 100, "health %.0f%%");
+                Slider220("##health", ref _healthPercent, 1, 100, "health %.0f%%", 50);
                 ImGui.SameLine();
                 var percent = _healthPercent;
                 if (ImGui.Button("Set health")) _requests.Enqueue(player => SetTargetHealth(player, (_, max) => ToolRules.HealthAt(max, percent), "set"));
@@ -137,15 +152,14 @@ public sealed partial class Plugin
             ImGui.SameLine();
             bool hunterHitboxes = _hunterHitboxes;
             if (ImGui.Checkbox("Include my hunter", ref hunterHitboxes)) _requests.Enqueue(_ => ToggleHunterHitboxes());
+            if (ResetButton("Reset monsters")) { _healthPercent = 50; _requests.Enqueue(player => { ResetMonsters(player); Say("Monster options reset, frozen monsters released."); }); }
         }
 
         if (ImGui.CollapsingHeader("Damage##HunterTools"))
         {
             ImGui.TextColored(Dim, "Your hits");
             float dealtAll = _dealtAll;
-            ImGui.SetNextItemWidth(220);
-            if (ImGui.SliderFloat("All damage##out", ref dealtAll, 0, ToolRules.MaxDamageFactor, "x%.2f", ImGuiSliderFlags.Logarithmic)) _dealtAll = ToolRules.DamageFactor(MathF.Abs(dealtAll - 1) < .02f ? 1 : dealtAll);
-            if (ImGui.IsItemClicked(ImGuiMouseButton.Right)) _dealtAll = 1;
+            if (FactorSlider("All damage##out", ref dealtAll)) _dealtAll = ToolRules.DamageFactor(MathF.Abs(dealtAll - 1) < .02f ? 1 : dealtAll);
             DamageSlider(false, Stat.Raw, "Raw##out");
             DamageSlider(false, Stat.Element, "Element##out");
             DamageSlider(false, Stat.Status, "Status buildup##out");
@@ -156,14 +170,12 @@ public sealed partial class Plugin
             if (ImGui.Combo("Element of every hit##out", ref element, ElementChoices, ElementChoices.Length)) { _elementOverride = element - 1; _damageDirty = true; }
             ImGui.TextColored(Dim, "Monster hits on you");
             float takenAll = _takenAll;
-            ImGui.SetNextItemWidth(220);
-            if (ImGui.SliderFloat("All damage taken##in", ref takenAll, 0, ToolRules.MaxDamageFactor, "x%.2f", ImGuiSliderFlags.Logarithmic)) _takenAll = ToolRules.DamageFactor(MathF.Abs(takenAll - 1) < .02f ? 1 : takenAll);
-            if (ImGui.IsItemClicked(ImGuiMouseButton.Right)) _takenAll = 1;
+            if (FactorSlider("All damage taken##in", ref takenAll)) _takenAll = ToolRules.DamageFactor(MathF.Abs(takenAll - 1) < .02f ? 1 : takenAll);
             DamageSlider(true, Stat.Raw, "Damage taken##in");
             DamageSlider(true, Stat.Element, "Element and blights taken##in");
             DamageSlider(true, Stat.Status, "Status taken##in");
             DamageSlider(true, Stat.Stun, "Stun taken##in");
-            if (ImGui.Button("Reset damage")) ResetDamage();
+            if (ResetButton("Reset damage")) ResetDamage();
             var status = _damageStatus;
             if (status.Length > 0) { ImGui.SameLine(); ImGui.TextColored(Dim, status); }
         }
@@ -190,18 +202,16 @@ public sealed partial class Plugin
             ImGui.SameLine();
             if (ImGui.RadioButton("ahead##weapon-aim", _weaponAim == WeaponAim.Ahead)) _weaponAim = WeaponAim.Ahead;
             float height = _weaponHeight, ahead = _weaponAhead, interval = _weaponInterval;
-            ImGui.SetNextItemWidth(220);
-            if (ImGui.SliderFloat("Height##weapon", ref height, 0, 1000, "%.0f cm")) _weaponHeight = height;
-            ImGui.SetNextItemWidth(220);
-            if (ImGui.SliderFloat("Ahead##weapon", ref ahead, -500, 1500, "%.0f cm")) _weaponAhead = ahead;
-            ImGui.SetNextItemWidth(220);
-            if (ImGui.SliderFloat("Every##weapon", ref interval, .2f, 10, "%.1f s")) _weaponInterval = interval;
+            if (Slider220("Height##weapon", ref height, 0, 1000, "%.0f cm", 200)) _weaponHeight = height;
+            if (Slider220("Ahead##weapon", ref ahead, -500, 1500, "%.0f cm", 300)) _weaponAhead = ahead;
+            if (Slider220("Every##weapon", ref interval, .2f, 10, "%.1f s", 2)) _weaponInterval = interval;
             if (ImGui.Button("Fire once (Ctrl+O)")) _requests.Enqueue(FireWeaponSafely);
             ImGui.SameLine();
             bool auto = _weaponAuto;
             if (ImGui.Checkbox("Auto-fire (Ctrl+Shift+O)", ref auto)) _requests.Enqueue(_ => ToggleWeaponAuto());
             var status = _weaponStatus;
             if (status.Length > 0) ImGui.TextColored(Dim, status);
+            if (ResetButton("Reset monster weapons")) _requests.Enqueue(_ => { ResetWeapons(); Say("Monster weapon options reset."); });
         }
 
         if (ImGui.CollapsingHeader("Saved positions##HunterTools"))
@@ -236,17 +246,16 @@ public sealed partial class Plugin
             if (ImGui.Checkbox("Never run out", ref endless)) _requests.Enqueue(_ => ToggleEndlessTools());
             var status = _toolStatus;
             if (status.Length > 0) ImGui.TextColored(Dim, status);
+            if (ResetButton("Reset mantles")) _requests.Enqueue(_ => { ResetMantles(); Say("Mantle options reset."); });
         }
 
         if (ImGui.CollapsingHeader("Camera##HunterTools"))
         {
             float fov = _fovFactor * 100, distance = _distanceFactor * 100;
-            ImGui.SetNextItemWidth(220);
-            bool changed = ImGui.SliderFloat("Field of view##camera", ref fov, ToolRules.MinFovFactor * 100, ToolRules.MaxFovFactor * 100, "%.0f%%");
-            ImGui.SetNextItemWidth(220);
-            changed |= ImGui.SliderFloat("Distance##camera", ref distance, ToolRules.MinDistanceFactor * 100, ToolRules.MaxDistanceFactor * 100, "%.0f%%");
+            bool changed = Slider220("Field of view##camera", ref fov, ToolRules.MinFovFactor * 100, ToolRules.MaxFovFactor * 100, "%.0f%%", 100);
+            changed |= Slider220("Distance##camera", ref distance, ToolRules.MinDistanceFactor * 100, ToolRules.MaxDistanceFactor * 100, "%.0f%%", 100);
             if (changed) SetCameraFactors(MathF.Abs(fov - 100) < 1 ? 1 : fov / 100, MathF.Abs(distance - 100) < 1 ? 1 : distance / 100);
-            if (ImGui.Button("Reset camera")) SetCameraFactors(1, 1);
+            if (ResetButton("Reset camera")) SetCameraFactors(1, 1);
             if (_freecam is not null) { ImGui.SameLine(); ImGui.TextColored(Faint, "paused during freecam"); }
             else if (_cameraStatus is { Length: > 0 } cameraStatus) { ImGui.SameLine(); ImGui.TextColored(Faint, cameraStatus); }
         }
@@ -258,13 +267,12 @@ public sealed partial class Plugin
             ImGui.SameLine();
             if (ImGui.Checkbox("Key hints", ref keys)) { settings.ShowKeys = keys; SaveSettings(); }
             float background = settings.Background * 100, content = settings.Content * 100;
-            ImGui.SetNextItemWidth(220);
-            if (ImGui.SliderFloat("Background##opacity", ref background, 0, 100, "%.0f%%")) settings.Background = background / 100;
-            if (ImGui.IsItemDeactivatedAfterEdit()) SaveSettings();
-            ImGui.SetNextItemWidth(220);
-            if (ImGui.SliderFloat("Text##opacity", ref content, ToolRules.MinContent * 100, 100, "%.0f%%")) settings.Content = content / 100;
-            if (ImGui.IsItemDeactivatedAfterEdit()) SaveSettings();
-            if (ImGui.Button("Reset look and position"))
+            var defaults = new WindowSettings();
+            if (Slider220("Background##opacity", ref background, 0, 100, "%.0f%%", defaults.Background * 100)) settings.Background = background / 100;
+            if (Slider.Done) SaveSettings();
+            if (Slider220("Text##opacity", ref content, ToolRules.MinContent * 100, 100, "%.0f%%", defaults.Content * 100)) settings.Content = content / 100;
+            if (Slider.Done) SaveSettings();
+            if (ResetButton("Reset look and position"))
             {
                 _settings = new WindowSettings { Visible = _visible, ShowKeys = settings.ShowKeys };
                 _resetWindow = true;

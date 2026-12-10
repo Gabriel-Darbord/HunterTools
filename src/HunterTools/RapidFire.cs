@@ -17,14 +17,17 @@ namespace HunterTools;
 // class hooks the same update, the sMhMouse singleton's virtual function 6
 // (singleton checked by its DTI name), after the loader's hook: the button
 // state is read once the update ran, and bit 0 is cleared on release frames.
-// The press is held until the gun fires (the loaded count drops) or 200 ms
-// pass, then the release lasts at least two updates and 30 ms. The pace is the
-// gun's own: recoil, reload and hunter speed decide it.
+// The press is held until the gun fires (the loaded count drops, a
+// Wyvernblast is used, Wyvernsnipe leaves its ready state) or 200 ms of game
+// time pass (10 ms at x20); the release then lasts one mouse update and the
+// press comes back on the next. 0.13.4: phases are counted in mouse updates,
+// not real milliseconds: at x10 and above the 30 ms release of 0.13.3 lasted
+// long enough in game time for Wyvernsnipe's prone pose to end between shots.
+// While Wyvernheart's rounds go down (fired by holding) the press is kept.
+// The pace is the gun's own: recoil, reload and hunter speed decide it.
 internal sealed class RapidFire : IDisposable
 {
     private const int CombatButtons = 0x108;
-    private const long MinPhaseMs = 30, PressTimeoutMs = 200;
-    private const int MinPhaseFrames = 2;
 
     [UnmanagedFunctionPointer(CallingConvention.Winapi)] private delegate void MouseUpdate(nint mouse);
 
@@ -33,7 +36,7 @@ internal sealed class RapidFire : IDisposable
     private volatile bool _held, _release;
     private State _state;
     private long _since;
-    private int _frames;
+    private int _enteredAt;
     public int Updates, Clicks;
 
     public RapidFire()
@@ -60,24 +63,27 @@ internal sealed class RapidFire : IDisposable
         catch { _release = false; }
     }
 
-    // Game thread, once a frame; shot: the gun fired since the last frame.
+    // Game thread, once a frame; shot: the gun fired since the last frame;
+    // holding: a held special shot is firing; speed: the hunter's animation speed.
     // While allowed and held: keep the press until a shot (or the timeout),
-    // then show a release, then the press again.
-    public void Frame(bool allowed, bool shot)
+    // then show a release for one mouse update, then the press again.
+    public void Frame(bool allowed, bool shot, bool holding, float speed)
     {
         long now = Environment.TickCount64;
         if (!allowed || !_held) { _state = State.Idle; _release = false; return; }
-        _frames++;
-        long elapsed = now - _since;
+        bool seen = Volatile.Read(ref Updates) - _enteredAt >= 1;   // the game read this phase at least once
         switch (_state)
         {
             case State.Idle:          // your own press is the first one
                 Enter(State.Pressed, now);
                 break;
-            case State.Pressed when (shot || elapsed >= PressTimeoutMs) && elapsed >= MinPhaseMs && _frames >= MinPhaseFrames:
+            case State.Pressed when holding:
+                _since = now;
+                break;
+            case State.Pressed when seen && (shot || now - _since >= ToolRules.PressTimeout(speed)):
                 Enter(State.Released, now);
                 break;
-            case State.Released when elapsed >= MinPhaseMs && _frames >= MinPhaseFrames:
+            case State.Released when seen:
                 Interlocked.Increment(ref Clicks);
                 Enter(State.Pressed, now);
                 break;
@@ -85,7 +91,7 @@ internal sealed class RapidFire : IDisposable
         _release = _state == State.Released;
     }
 
-    private void Enter(State state, long now) { _state = state; _since = now; _frames = 0; }
+    private void Enter(State state, long now) { _state = state; _since = now; _enteredAt = Volatile.Read(ref Updates); }
 
     public void Dispose()
     {

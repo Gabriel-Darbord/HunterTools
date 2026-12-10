@@ -115,6 +115,31 @@ public static class ToolRules
     // Bowgun fire speed: hunter speed factor while firing, 1 (off) to 20.
     public const float MaxFireSpeed = 20;
     public static float FireSpeed(float value) => !float.IsFinite(value) || value < 1.02f ? 1 : Math.Min(value, MaxFireSpeed);
+
+    // Auto fire: a press with no shot seen is released after 200 ms of game
+    // time, so at x20 after 10 ms (the release itself lasts one mouse update).
+    public const long PressTimeoutMs = 200;
+    public static long PressTimeout(float speed) => !float.IsFinite(speed) || speed <= 1 ? PressTimeoutMs : Math.Max(1, (long)(PressTimeoutMs / speed));
+
+    // What auto fire reads each frame from the bowgun (Plugin.AutoFire):
+    // equipped ammo index and its loaded count, light bowgun Wyvernblast count,
+    // heavy bowgun special type (1 Wyvernheart, 2 Wyvernsnipe), Wyvernheart
+    // rounds and Wyvernsnipe recharge (0 when ready). -1 / NaN when unknown.
+    public readonly record struct BowgunShot(int Ammo, int Loaded, int Mines, int Kind, float Heart, float Snipe)
+    {
+        public static readonly BowgunShot None = new(-1, 0, -1, 0, float.NaN, float.NaN);
+    }
+
+    // A shot since the last frame: the loaded count of the same ammo dropped, a
+    // Wyvernblast was used, or Wyvernsnipe left its ready state.
+    public static bool ShotFired(BowgunShot before, BowgunShot now) =>
+        (now.Ammo >= 0 && now.Ammo == before.Ammo && now.Loaded < before.Loaded) ||
+        (now.Mines >= 0 && before.Mines >= 0 && now.Mines < before.Mines) ||
+        (now.Kind == 2 && before.Kind == 2 && before.Snipe == 0 && now.Snipe > 0);
+
+    // Wyvernheart is fired by holding: while its rounds go down, auto fire keeps the press.
+    public static bool HeartFiring(BowgunShot before, BowgunShot now) =>
+        now.Kind == 1 && before.Kind == 1 && now.Heart < before.Heart;
     // F9 speed sliders: clamped to the ladder's ends, close to 1 snaps to normal.
     public static float SpeedFactor(float value) =>
         !float.IsFinite(value) ? 1 : MathF.Abs(value - 1) < .02f ? 1 : Math.Clamp(value, MinSpeed, MaxSpeed);

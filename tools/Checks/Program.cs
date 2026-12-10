@@ -95,6 +95,16 @@ Require(ToolRules.StepSpeed(.5f, 1) == 1 && ToolRules.StepSpeed(2, -1) == 1.5f &
 Require(ToolRules.SpeedFactor(1.01f) == 1 && ToolRules.SpeedFactor(500) == 50 && ToolRules.SpeedFactor(0) == .1f && ToolRules.SpeedFactor(float.NaN) == 1 && ToolRules.SpeedFactor(7) == 7, "Speed sliders");
 Require(ToolRules.ScaleBlend(10, 2) == 5 && ToolRules.ScaleBlend(10, .5f) == 20 && ToolRules.ScaleBlend(0, 2) == 0 && ToolRules.ScaleBlend(10, 0) == 10 && ToolRules.ScaleBlend(-1, 2) == -1, "Blend frames");
 Require(ToolRules.PlausibleClip(3, 6) && ToolRules.PlausibleClip(0, 0) && !ToolRules.PlausibleClip(7, 6) && !ToolRules.PlausibleClip(-1, 6) && !ToolRules.PlausibleClip(0, 500), "Bowgun clip");
+var shotBase = new ToolRules.BowgunShot(3, 5, 2, 0, float.NaN, float.NaN);
+Require(ToolRules.ShotFired(shotBase, shotBase with { Loaded = 4 }) && !ToolRules.ShotFired(shotBase, shotBase with { Loaded = 6 }) &&
+    !ToolRules.ShotFired(shotBase, shotBase with { Ammo = 4, Loaded = 1 }) && ToolRules.ShotFired(shotBase, shotBase with { Mines = 1 }) &&
+    !ToolRules.ShotFired(ToolRules.BowgunShot.None, shotBase) &&
+    ToolRules.ShotFired(shotBase with { Kind = 2, Snipe = 0 }, shotBase with { Kind = 2, Snipe = 3 }) &&
+    !ToolRules.ShotFired(shotBase with { Kind = 2, Snipe = 80 }, shotBase with { Kind = 2, Snipe = 0 }) &&
+    !ToolRules.ShotFired(shotBase with { Kind = 2, Snipe = 3 }, shotBase with { Kind = 2, Snipe = 4 }) &&
+    ToolRules.HeartFiring(shotBase with { Kind = 1, Heart = 50 }, shotBase with { Kind = 1, Heart = 49 }) &&
+    !ToolRules.HeartFiring(shotBase with { Kind = 1, Heart = 49 }, shotBase with { Kind = 1, Heart = 50 }), "Auto fire shots");
+Require(ToolRules.PressTimeout(1) == 200 && ToolRules.PressTimeout(20) == 10 && ToolRules.PressTimeout(1000) == 1 && ToolRules.PressTimeout(float.NaN) == 200, "Auto fire timeout");
 Require(ToolRules.FireSpeed(1.01f) == 1 && ToolRules.FireSpeed(.5f) == 1 && ToolRules.FireSpeed(50) == 20 && ToolRules.FireSpeed(float.NaN) == 1 && ToolRules.FireSpeed(3) == 3, "Fire speed");
 Require(ToolRules.FlightSpeed(100) == 20 && ToolRules.FlightSpeed(0) == .25f && ToolRules.FlightSpeed(float.NaN) == 1 && ToolRules.FlightSpeed(4) == 4, "Flight speed");
 Require(ToolRules.PlausibleSpeed(1) && !ToolRules.PlausibleSpeed(0) && !ToolRules.PlausibleSpeed(float.NaN) && !ToolRules.PlausibleSpeed(50), "Speed sanity");
