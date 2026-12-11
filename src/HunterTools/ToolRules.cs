@@ -206,6 +206,15 @@ public static class ToolRules
         action is not null && action.StartsWith("ACTION::", StringComparison.Ordinal)
         && (MonsterReactionsExact.Contains(action) || MonsterReactions.Any(r => action.AsSpan(8).StartsWith(r, StringComparison.Ordinal)));
 
+    // Signed difference a - b in degrees, in (-180, 180].
+    public static float AngleDifference(float a, float b)
+    {
+        float d = (a - b) % 360;
+        if (d > 180) d -= 360;
+        if (d <= -180) d += 360;
+        return d;
+    }
+
     // 0.17.0: fire speed (not hunter speed) leaves Wyvernsnipe (SIT_AIM) at the
     // hunter speed: sped up, its shot went missing. Leaving moving actions out too
     // (walk, turn, dodge...) took the fire rate boost away as well, so the user

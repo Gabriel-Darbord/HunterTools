@@ -8,5 +8,6 @@
   <ItemGroup>
     <Compile Include="../../src/HunterTools/FlightMotor.cs" />
     <Compile Include="../../src/HunterTools/ToolRules.cs" />
+    <Compile Include="../../src/HunterTools/ScenarioText.cs" />
   </ItemGroup>
 </Project>

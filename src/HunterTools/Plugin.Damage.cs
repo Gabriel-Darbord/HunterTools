@@ -185,6 +185,7 @@ public sealed partial class Plugin
         _hunterAilmentField = field;
         _damageDirty = true;
         int at = Array.IndexOf(HunterAilmentFields, field);
+        Rec("hits-give " + HunterAilmentChoices[at + 1]);
         Say(at < 0 ? "Monster hits: their own ailments." : $"Monster hits now give you {HunterAilmentChoices[at + 1]} (the next one that lands).");
     }
 
@@ -211,6 +212,7 @@ public sealed partial class Plugin
         _noKnockback = !_noKnockback;
         _damageDirty = true;
         Say(_noKnockback ? "No knockback: monster hits no longer flinch, trip, launch or push you (grabs still hold)." : "Knockback normal.");
+        Rec("no-knockback " + OnOff(_noKnockback));
     }
 
     private void RestoreDamage(Player? player)

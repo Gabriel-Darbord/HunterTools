@@ -57,6 +57,7 @@ public sealed partial class Plugin
         if (GameTarget(player) is not { } monster) { Say("The game targets no monster (pin one on the map or focus one)."); return; }
         _target = monster.Instance;
         Say($"Target: {MonsterName(monster)} (game target).");
+        RecTarget(monster);
     }
 
     private void SelectNearest(Player player)
@@ -65,6 +66,7 @@ public sealed partial class Plugin
         if (monsters.Length == 0) { _target = 0; Say("No monster here."); return; }
         _target = monsters[0].Instance;
         Say($"Target: {MonsterName(monsters[0])} (nearest).");
+        RecTarget(monsters[0]);
     }
 
     private void PreviousTarget(Player player)
@@ -75,6 +77,7 @@ public sealed partial class Plugin
         var previous = monsters[at <= 0 ? monsters.Length - 1 : at - 1];   // wraps; none selected starts at the farthest
         _target = previous.Instance;
         Say($"Target: {MonsterName(previous)}.");
+        RecTarget(previous);
     }
 
     private static MtQuaternion Facing(Vector3 from, Vector3 to)
@@ -90,6 +93,8 @@ public sealed partial class Plugin
         if (_flight.Active) { Say("Not while flying."); return; }
         player.Rotation = Facing(player.Position, monster.Position);
         Say($"You face {MonsterName(monster)}.");
+        RecTarget(monster);
+        Rec("turn me");
     }
 
     private void TurnTargetToHunter(Player player)
@@ -97,5 +102,7 @@ public sealed partial class Plugin
         if (TargetMonster(player) is not { } monster) { Say("No monster here."); return; }
         monster.Rotation = Facing(monster.Position, player.Position);
         Say($"{MonsterName(monster)} faces you.");
+        RecTarget(monster);
+        Rec("turn monster");
     }
 }

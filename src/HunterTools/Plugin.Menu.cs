@@ -14,6 +14,8 @@ public sealed partial class Plugin
     private volatile MenuState _menu = new("", float.NaN, false, null);
     private readonly ConcurrentQueue<Action<Player>> _requests = new();
     private float _healthPercent = 50, _healthNow, _healthMax;
+    private string _scenarioInput = "";
+    private string[] _scenarioFiles = [];
     private string _healthNumbersFor = "";
     private volatile string? _clipboard;
     private string _positionName = "";
@@ -94,7 +96,7 @@ public sealed partial class Plugin
             bool godmode = _godmode, stamina = _stamina;
             if (_guard is not null)
             {
-                if (ImGui.Checkbox("Godmode", ref godmode)) _requests.Enqueue(_ => { _godmode = !_godmode; Say(_godmode ? "Godmode on." : "Godmode off."); });
+                if (ImGui.Checkbox("Godmode", ref godmode)) _requests.Enqueue(_ => ToggleGodmode());
                 ImGui.SameLine();
             }
             if (ImGui.Checkbox("Infinite stamina", ref stamina)) _requests.Enqueue(_ => ToggleStamina());
@@ -192,7 +194,7 @@ public sealed partial class Plugin
             if (SpeedSlider("Monster speed (Ctrl+M)##monster-speed", ref monsterSpeed, ToolRules.MinSpeed, ToolRules.MaxSpeed))
             {
                 var speed = ToolRules.SpeedFactor(monsterSpeed);
-                _requests.Enqueue(_ => { _bulletTimeBefore = null; SetMonsterSpeed(speed, false); });
+                _requests.Enqueue(_ => { _bulletTimeBefore = null; SetMonsterSpeed(speed, false); Rec(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"monster-speed {speed:0.###}"), true); });
             }
             bool monsterStamina = _monsterStamina;
             if (ImGui.Checkbox("Monsters: infinite stamina", ref monsterStamina)) _requests.Enqueue(_ => ToggleMonsterStamina());
@@ -266,6 +268,54 @@ public sealed partial class Plugin
             var status = _weaponStatus;
             if (status.Length > 0) ImGui.TextColored(Dim, status);
             if (ResetButton("Reset monster weapons")) _requests.Enqueue(_ => { ResetWeapons(); Say("Monster weapon options reset."); });
+        }
+
+        if (ImGui.CollapsingHeader("Scenario##HunterTools"))
+        {
+            ImGui.TextColored(Dim, "Records the mod's own actions (not your moves) and plays them back.");
+            if (_recording)
+            {
+                if (ImGui.Button("Stop recording")) _requests.Enqueue(_ => StopRecording());
+            }
+            else if (ImGui.Button("Record (Ctrl+Shift+Y)")) _requests.Enqueue(StartRecording);
+            ImGui.SameLine();
+            if (_playing) { if (ImGui.Button("Stop playing")) _requests.Enqueue(_ => StopPlaying("Scenario stopped.")); }
+            else if (ImGui.Button("Play (Ctrl+Y)")) _requests.Enqueue(_ => StartPlaying());
+            ImGui.SameLine();
+            ImGui.TextColored(_recording || _playing ? Accent : Faint, _scenarioStatus.Length > 0 ? _scenarioStatus : _scenarioName.Length > 0 ? _scenarioName : "no name");
+            bool places = _recordPlaces, play = _playPlaces;
+            if (ImGui.Checkbox("Record my position", ref places)) _recordPlaces = places;
+            ImGui.SameLine();
+            if (ImGui.Checkbox("Replay positions", ref play)) _playPlaces = play;
+            ScenarioText.Step[] steps;
+            lock (_scenarioGate) steps = _steps.ToArray();
+            if (steps.Length > 0 && ImGui.BeginChild("##scenario-steps", new Vector2(0, MathF.Min(160, 18 * steps.Length + 8)), ImGuiChildFlags.Border))
+            {
+                float clock = 0;
+                for (int i = 0; i < steps.Length; i++)
+                {
+                    clock += steps[i].Delay;
+                    bool done = _playing && i < _playIndex;
+                    ImGui.TextColored(done ? Faint : Dim, $"{clock,6:0.0}s");
+                    ImGui.SameLine();
+                    ImGui.TextColored(done ? Faint : ValueColor, steps[i].Line);
+                }
+                ImGui.EndChild();
+            }
+            ImGui.SetNextItemWidth(160);
+            ImGui.InputTextWithHint("##scenario-name", "name", ref _scenarioInput, 64);
+            ImGui.SameLine();
+            var saveName = _scenarioInput.Length > 0 ? _scenarioInput : _scenarioName.Length > 0 ? _scenarioName : $"scenario {DateTime.Now:yyyy-MM-dd HH-mm}";
+            if (ImGui.Button("Save")) { _requests.Enqueue(_ => SaveScenario(saveName)); _scenarioFiles = []; }
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Open folder")) { try { Directory.CreateDirectory(ScenarioFolder); System.Diagnostics.Process.Start("explorer.exe", ScenarioFolder); } catch { } }
+            if (_scenarioFiles.Length == 0 || ImGui.IsWindowAppearing()) _scenarioFiles = SavedScenarios();
+            foreach (var file in _scenarioFiles.Take(20))
+            {
+                if (ImGui.SmallButton($"Load##scenario-{file}")) _requests.Enqueue(_ => LoadScenario(file));
+                ImGui.SameLine();
+                ImGui.TextColored(file == _scenarioName ? Accent : Dim, file);
+            }
         }
 
         if (ImGui.CollapsingHeader("Saved positions##HunterTools"))

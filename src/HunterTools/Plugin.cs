@@ -104,7 +104,7 @@ public sealed partial class Plugin : IPlugin
         }
     }
 
-    public void OnQuestLeave(int questId) { lock (_gate) { _frozen.Clear(); _speeds.Clear(); _lent.Clear(); _params.Clear(); _weaponAuto = false; _target = 0; } }
+    public void OnQuestLeave(int questId) { lock (_gate) { _frozen.Clear(); _speeds.Clear(); _lent.Clear(); _params.Clear(); _weaponAuto = false; _target = 0; _playing = false; _recording = false; } }
 
     private void Update(float delta)
     {
@@ -115,6 +115,7 @@ public sealed partial class Plugin : IPlugin
         bool shift = focused && Down(VkShift);
         if (Edge(VkPageUp, ctrl)) StepOpacity(1, shift);
         if (Edge(VkPageDown, ctrl)) StepOpacity(-1, shift);
+        bool scenarioKey = Edge('Y', ctrl);
         bool godKey = Edge('G', ctrl), flyKey = Edge('F', ctrl), nextKey = Edge('N', ctrl), tpKey = Edge('T', ctrl),
             saveKey = Edge('K', ctrl), returnKey = Edge('L', ctrl), camKey = Edge('C', ctrl),
             copyKey = Edge('P', ctrl), freezeKey = Edge('J', ctrl), halveKey = Edge('H', ctrl), killKey = Edge(VkEnd, ctrl),
@@ -139,8 +140,7 @@ public sealed partial class Plugin : IPlugin
 
         if (godKey)
         {
-            if (_guard is null) Say("Godmode unavailable: " + _guardError);
-            else { _godmode = !_godmode; Say(_godmode ? "Godmode on." : "Godmode off."); }
+            ToggleGodmode();
         }
         if (staminaKey) ToggleStamina();
         if (hitboxKey) ToggleHitboxes();
@@ -156,12 +156,19 @@ public sealed partial class Plugin : IPlugin
         UpdateShellTable();
         RememberLoaded(player);
         UpdateMonsters();
+        UpdateScenario(player, delta);
         UpdateAilments(player);
         RunRequests(player);
         UpdateDamage(player);
         CollectHitboxes(player);
         if (player is null) { EndFreecam("no_hunter"); EndFlight("no_hunter"); return; }
         if (_stamina) RefillStamina(player);
+        if (scenarioKey)
+        {
+            if (shift) { if (_recording) StopRecording(); else StartRecording(player); }
+            else if (_playing) StopPlaying("Scenario stopped.");
+            else StartPlaying();
+        }
         if (weaponKey) { if (shift) ToggleWeaponAuto(); else FireWeaponSafely(player); }
         UpdateMonsterWeapons(player);
         if (copyKey) RequestCopy(player);
@@ -189,7 +196,7 @@ public sealed partial class Plugin : IPlugin
     // +0x12C and max stamina at +0x130 (HunterPie's MHWHudStructure, read at
     // the same component for game build 421810). Stamina is set to its max
     // every frame; both maxima are checked first.
-    private void ToggleStamina() { _stamina = !_stamina; Say(_stamina ? "Infinite stamina on." : "Infinite stamina off."); }
+    private void ToggleStamina() { _stamina = !_stamina; Say(_stamina ? "Infinite stamina on." : "Infinite stamina off."); Rec("stamina " + OnOff(_stamina)); }
 
     private void RefillStamina(Player player)
     {
@@ -283,6 +290,7 @@ public sealed partial class Plugin : IPlugin
         var next = monsters[(at + 1) % monsters.Length]; // wraps; -1 starts at the nearest
         _target = next.Instance;
         Say($"Target: {MonsterName(next)}.");
+        RecTarget(next);
     }
 
     private void TeleportToTarget(Player player)
@@ -293,6 +301,8 @@ public sealed partial class Plugin : IPlugin
         _target = target.Instance;
         MoveHunter(player, FlightRules.BesideTarget(player.Position, target.Position, target.Forward));
         Say($"Teleported to {MonsterName(target)}.");
+        RecTarget(target);
+        Rec("teleport-to-target");
     }
 
     // ---- helpers ----------------------------------------------------------------

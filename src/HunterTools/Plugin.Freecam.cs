@@ -37,6 +37,7 @@ public sealed partial class Plugin
         camera.Move = false;
         if (player.Move || _heldPlayer == player.Instance) HoldHunter(player);
         _mouseSeen = false;
+        Rec("freecam on");
         Say("Freecam on: mouse look, ZQSD move, F/V up/down, Shift faster, wheel speed.");
     }
 
@@ -45,6 +46,7 @@ public sealed partial class Plugin
         var state = _freecam;
         if (state is null) return;
         _freecam = null;
+        if (reason == "key") Rec("freecam off");
         try
         {
             // Give the camera back only if it is still the one we paused.

@@ -82,6 +82,7 @@ public sealed partial class Plugin
             _guard is null ? new("Godmode", "unavailable", Tone.Alert, "") : Toggle("Godmode", _godmode, "Ctrl+G"),
             Toggle("Stamina", _stamina, "Ctrl+E", "INFINITE"),
             Toggle("Knockback", _noKnockback, "F9", "NONE"),
+            _recording || _playing ? new("Scenario", _scenarioStatus, Tone.Alert, "Ctrl+Y play/stop  +Shift record") : new("Scenario", StepCount() > 0 ? $"{StepCount()} steps" : "none", Tone.Off, "Ctrl+Y play  Ctrl+Shift+Y record"),
             _autoFire ? new("Auto fire", AutoFireState(), Tone.On, "F9") : new("Auto fire", "off", Tone.Off, "F9"),
             _snipeSpeed == 1 ? new("Snipe speed", "normal", Tone.Off, "F9") : new("Snipe speed", $"x{_snipeSpeed:0.##}", Tone.Alert, "F9"),
             _fireSpeed == 1 ? new("Fire speed", "normal", Tone.Off, "F9") : new("Fire speed", $"x{_fireSpeed:0.##}" + (_firing ? $", FIRING {_shotRate:0}/s" : ""), Tone.Alert, "F9"),

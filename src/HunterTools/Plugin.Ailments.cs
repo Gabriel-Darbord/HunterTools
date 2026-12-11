@@ -99,6 +99,8 @@ public sealed partial class Plugin
             MemoryUtil.GetRef<float>(monster.Instance + MonsterStamina) = 0;
             _ailmentChecks.Add((monster.Instance, "tired", (int)MonsterAilment.Tired, Environment.TickCount64, 0));
             Say($"{name}: stamina 0, tired.");
+            RecTarget(monster);
+            Rec("inflict Tired");
             return;
         }
         int id = (int)kind;
@@ -117,6 +119,8 @@ public sealed partial class Plugin
         if (action >= 0) monster.ForceAction(action);
         _ailmentChecks.Add((monster.Instance, kind.ToString(), id, Environment.TickCount64, 0));
         Say($"{name}: {kind.ToString().ToLowerInvariant()}, {duration:0} s" + (kind != MonsterAilment.Poison && action < 0 ? " (no reaction found)" : "") + ".");
+        RecTarget(monster);
+        Rec($"inflict {kind}");
         Log.Info($"[HunterTools] {kind} on {name}: ailment active for {duration:0} s, reaction {(action >= 0 ? $"{action} {MonsterActionName(monster, action)}" : "none")}.");
     }
 
@@ -171,6 +175,6 @@ public sealed partial class Plugin
         catch (Exception error) { if (_monsterReactionLogs++ < 40) Log.Error($"[HunterTools] Monster no knockback: {error.Message}"); }
     }
 
-    private void ToggleMonsterStamina() { _monsterStamina = !_monsterStamina; Say(_monsterStamina ? "Monsters: infinite stamina, never tired." : "Monsters: normal stamina."); }
-    private void ToggleMonsterNoKnockback() { _monsterNoKnockback = !_monsterNoKnockback; Say(_monsterNoKnockback ? "Monsters: no flinch, topple or knock-down." : "Monsters: normal reactions."); }
+    private void ToggleMonsterStamina() { _monsterStamina = !_monsterStamina; Say(_monsterStamina ? "Monsters: infinite stamina, never tired." : "Monsters: normal stamina."); Rec("monster-stamina " + OnOff(_monsterStamina)); }
+    private void ToggleMonsterNoKnockback() { _monsterNoKnockback = !_monsterNoKnockback; Say(_monsterNoKnockback ? "Monsters: no flinch, topple or knock-down." : "Monsters: normal reactions."); Rec("monster-no-knockback " + OnOff(_monsterNoKnockback)); }
 }

@@ -57,6 +57,7 @@ public sealed partial class Plugin
     private void SetHunterSpeed(float speed, bool say = true)
     {
         _hunterSpeed = speed;
+        Rec(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"hunter-speed {speed:0.###}"), true);
         if (say) Say(speed == 1 ? "Hunter speed normal." : $"Hunter speed x{speed:0.##}.");
     }
 

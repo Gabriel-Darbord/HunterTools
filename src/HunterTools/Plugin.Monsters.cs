@@ -29,6 +29,8 @@ public sealed partial class Plugin
         _target = monster.Instance;
         if (_frozen.Remove(monster.Instance, out var before)) { monster.Frozen = before; Say($"{MonsterName(monster)} unfrozen."); }
         else { _frozen[monster.Instance] = monster.Frozen; monster.Frozen = true; Say($"{MonsterName(monster)} frozen."); }
+        RecTarget(monster);
+        Rec("freeze " + OnOff(_frozen.ContainsKey(monster.Instance)));
     }
 
     private void SetTargetHealth(Player player, Func<float, float, float> rule, string verb)
@@ -40,6 +42,8 @@ public sealed partial class Plugin
         if (!float.IsFinite(next) || !(health > 0) || !(max > 0)) { Say("Monster health unavailable."); return; }
         monster.Health = MathF.Min(next, max);
         Say($"{MonsterName(monster)} {verb}: {monster.Health / max * 100:0}% health.");
+        RecTarget(monster);
+        Rec(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"health-percent {monster.Health / max * 100:0.#}"));
     }
 
     // Current and maximum health set to the numbers typed in the F9 menu.
@@ -52,6 +56,8 @@ public sealed partial class Plugin
         monster.MaxHealth = max;
         monster.Health = now;
         Say($"{MonsterName(monster)}: {now:0} / {max:0} health.");
+        RecTarget(monster);
+        Rec(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"health-numbers {now:0} {max:0}"));
     }
 
     private void KillTarget(Player player)
@@ -61,6 +67,8 @@ public sealed partial class Plugin
         if (_speeds.Remove(monster.Instance, out var speed)) monster.Speed = speed;
         monster.Health = 0;
         Say($"Kill requested: {MonsterName(monster)} (health set to 0).");
+        RecTarget(monster);
+        Rec("kill");
     }
 
     // Bullet time: every monster at x0.25 while you stay at your own speed;
@@ -72,6 +80,7 @@ public sealed partial class Plugin
     {
         if (_bulletTimeBefore is { } before) { _bulletTimeBefore = null; SetMonsterSpeed(before); Say("Bullet time off."); }
         else { _bulletTimeBefore = _monsterSpeed; SetMonsterSpeed(.25f); Say("Bullet time: monsters x0.25."); }
+        Rec("bullet-time " + OnOff(BulletTime));
     }
 
     private void ToggleFreezeAll(Player player)
@@ -82,11 +91,13 @@ public sealed partial class Plugin
         {
             foreach (var m in monsters) if (_frozen.Remove(m.Instance, out var before)) m.Frozen = before;
             Say($"{monsters.Length} monsters unfrozen.");
+            Rec("freeze-all off");
             return;
         }
         foreach (var m in monsters)
             if (!_frozen.ContainsKey(m.Instance)) { _frozen[m.Instance] = m.Frozen; m.Frozen = true; }
         Say($"{monsters.Length} monsters frozen.");
+        Rec("freeze-all on");
     }
 
     private void KillAll(Player player)
@@ -100,9 +111,14 @@ public sealed partial class Plugin
             m.Health = 0;
         }
         Say($"Kill requested for {monsters.Length} monsters (health set to 0).");
+        Rec("kill-all");
     }
 
-    private void StepMonsterSpeed(int direction) => SetMonsterSpeed(ToolRules.StepSpeed(_monsterSpeed, direction));
+    private void StepMonsterSpeed(int direction)
+    {
+        SetMonsterSpeed(ToolRules.StepSpeed(_monsterSpeed, direction));
+        Rec(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"monster-speed {_monsterSpeed:0.###}"), true);
+    }
 
     private void SetMonsterSpeed(float factor, bool say = true)
     {
