@@ -20,6 +20,9 @@ namespace HunterTools;
 // original bytes are kept and written back when the option is turned off.
 public sealed partial class Plugin
 {
+    // The last five ammo types (Iceborne's special ammo) hold other numbers in the
+    // clip array (up to 30, seen in game on 2026-12-11): never checked or changed.
+    private const int EditedAmmoTypes = 34;
     private const int ShellTableList = 0xB0, AmmoTypes = 39, ClipArray = 0x8, RecoilArray = 0x2F, ReloadArray = 0x56, MaxShellTables = 1024;
     private volatile Resource? _shellTable;
     private volatile bool _noRecoil, _fastReload;
@@ -50,7 +53,7 @@ public sealed partial class Plugin
         }
         var originals = entries.Select(e => e.Bytes).ToArray();
         int changed = 0;
-        for (int slot = 0; slot < AmmoTypes; slot++)
+        for (int slot = 0; slot < EditedAmmoTypes; slot++)
         {
             var recoils = originals.Where(b => b[ClipArray + slot] > 0).Select(b => b[RecoilArray + slot]).ToArray();
             var reloads = originals.Where(b => b[ClipArray + slot] > 0).Select(b => b[ReloadArray + slot]).ToArray();
@@ -108,7 +111,7 @@ public sealed partial class Plugin
             var v = (nint)BitConverter.ToInt64(bytes, 0);
             if (vtable == 0) vtable = v;
             if (v != vtable) { problem = $"ammo sheet {i} of another type"; return false; }
-            for (int slot = 0; slot < AmmoTypes; slot++)
+            for (int slot = 0; slot < EditedAmmoTypes; slot++)
                 if (bytes[ClipArray + slot] > 15) { problem = $"ammo sheet {i}: clip {bytes[ClipArray + slot]} unexpected"; return false; }
             list.Add((address, bytes));
         }
