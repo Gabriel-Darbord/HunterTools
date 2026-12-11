@@ -39,6 +39,7 @@ public sealed partial class Plugin
         var next = rule(health, max);
         if (!float.IsFinite(next) || !(health > 0) || !(max > 0)) { Say("Monster health unavailable."); return; }
         monster.Health = MathF.Min(next, max);
+        _lastMonsterHealth.Clear();   // our own change, not a hit for All damage
         Say($"{MonsterName(monster)} {verb}: {monster.Health / max * 100:0}% health.");
     }
 
