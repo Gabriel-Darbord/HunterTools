@@ -29,7 +29,9 @@ public sealed partial class Plugin
 {
     private static readonly int[] DamageFields =
         [0x20, 0x24, 0x28, 0x44, 0x50, 0x54, 0x58, 0x5C, 0x60, 0x64, 0x68, 0x6C, 0x70, 0x74];
-    private const int ElementField = 0x38;
+    private const int ElementField = 0x38, KnockbackField = 0xA0;
+    // No knockback (0.15.0): monster hits do not move or knock down your hunter (ToolRules.NoKnockback).
+    private volatile bool _noKnockback;
     private enum Stat { Raw, Element, Status, Stun, PartBreak }
 
     private static Stat FieldStat(int offset) => offset switch
@@ -50,13 +52,13 @@ public sealed partial class Plugin
     private sealed class ParamState
     {
         public float[] Original = new float[DamageFields.Length], Written = new float[DamageFields.Length];
-        public uint ElementOriginal, ElementWritten;
+        public uint ElementOriginal, ElementWritten, KnockOriginal, KnockWritten;
     }
     private readonly Dictionary<nint, ParamState> _params = new();
 
     private bool DamageChanged
     {
-        get { for (int i = 0; i < _damageFactors.Length; i++) if (_damageFactors[i] != 1) return true; return _elementOverride >= 0 || _dealtAll != 1 || _takenAll != 1; }
+        get { for (int i = 0; i < _damageFactors.Length; i++) if (_damageFactors[i] != 1) return true; return _elementOverride >= 0 || _dealtAll != 1 || _takenAll != 1 || _noKnockback; }
     }
 
     private void SetDamageFactor(bool incoming, Stat stat, float factor)
@@ -137,7 +139,7 @@ public sealed partial class Plugin
             state = new ParamState();
             for (int f = 0; f < DamageFields.Length; f++)
                 state.Original[f] = state.Written[f] = float.NaN;
-            state.ElementOriginal = state.ElementWritten = uint.MaxValue;
+            state.ElementOriginal = state.ElementWritten = state.KnockOriginal = state.KnockWritten = uint.MaxValue;
             _params[param] = state;
         }
         bool any = false;
@@ -155,6 +157,11 @@ public sealed partial class Plugin
         int forced = incoming ? -1 : _elementOverride;
         element = state.ElementWritten = forced is >= 0 and <= 5 ? (uint)forced : state.ElementOriginal;
         any |= forced >= 0;
+        ref uint knock = ref MemoryUtil.GetRef<uint>(param + KnockbackField);
+        if (knock != state.KnockWritten) state.KnockOriginal = knock;
+        bool noKnock = incoming && _noKnockback;
+        knock = state.KnockWritten = noKnock ? ToolRules.NoKnockback(state.KnockOriginal) : state.KnockOriginal;
+        any |= noKnock;
         if (!changed) _params.Remove(param);   // restored: stop tracking
         return any;
     }
@@ -162,6 +169,7 @@ public sealed partial class Plugin
     private string DamageSummary()
     {
         var parts = new List<string>();
+        if (_noKnockback) parts.Add("no knockback");
         if (_dealtAll != 1) parts.Add($"all dealt x{_dealtAll:0.##}");
         if (_takenAll != 1) parts.Add($"all taken x{_takenAll:0.##}");
         string[] names = ["raw", "element", "status", "stun", "breaks"];
@@ -175,8 +183,16 @@ public sealed partial class Plugin
         return string.Join(", ", parts);
     }
 
+    private void ToggleNoKnockback()
+    {
+        _noKnockback = !_noKnockback;
+        _damageDirty = true;
+        Say(_noKnockback ? "No knockback: monster hits no longer flinch, trip, launch or push you (grabs still hold)." : "Knockback normal.");
+    }
+
     private void RestoreDamage(Player? player)
     {
+        _noKnockback = false;
         ResetDamage();
         try { _damageNextScan = 0; UpdateDamage(player); }
         catch (Exception error) { Log.Error($"[HunterTools] Damage values not restored: {error.Message}"); }

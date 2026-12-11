@@ -37,7 +37,10 @@ public sealed partial class Plugin
 {
     private volatile float _hunterSpeed = 1;
     // Hunter speed x fire speed while firing a bowgun (Plugin.AutoFire).
-    private float EffectiveHunterSpeed => Math.Min(ToolRules.MaxSpeed * ToolRules.MaxFireSpeed, _hunterSpeed * (_firing ? _fireSpeed : 1));
+    // 0.15.0: x1 during the actions ToolRules.KeepsNormalSpeed names (the capture net).
+    private float EffectiveHunterSpeed => _normalAction ? 1 : Math.Min(ToolRules.MaxSpeed * ToolRules.MaxFireSpeed, _hunterSpeed * (_firing ? _fireSpeed : 1));
+    private volatile bool _normalAction;
+    private readonly Dictionary<(int, int), string?> _actionNames = new();
     private nint _speedPlayer;            // local hunter, set on the game thread
     private nint _speedLayer;             // layer we last wrote to
     private float _speedBase = 1, _speedWritten = float.NaN;
@@ -51,24 +54,37 @@ public sealed partial class Plugin
         if (say) Say(speed == 1 ? "Hunter speed normal." : $"Hunter speed x{speed:0.##}.");
     }
 
-    // Game thread: remembers the local hunter and, while the speed is changed,
-    // logs each new action once (set, id, name) so a later version can limit
-    // the speed to walking and running.
+    // Game thread: remembers the local hunter, keeps the actions that must stay
+    // at x1 at x1 and, while the speed is changed (fire speed included), logs
+    // each new action once (set, id, name) to learn which actions to limit.
     private void UpdateHunterSpeed(Player? player)
     {
         _speedPlayer = player?.Instance ?? 0;
-        ApplyHunterSpeed(player);
-        if (player is null || _hunterSpeed == 1 || _seenActions.Count >= 200) return;
-        try
+        string? name = null;
+        int set = -1, id = -1;
+        bool changed = _hunterSpeed != 1 || (_firing && _fireSpeed != 1);
+        if (player is not null && changed)
         {
-            var current = player.ActionController.CurrentAction;
-            if (current.ActionSet is < 0 or > 3 || !_seenActions.Add((current.ActionSet, current.ActionId))) return;
-            var actions = player.ActionController.GetActionList(current.ActionSet);
-            var name = actions.Actions != 0 && actions.Count <= 4096 && current.ActionId >= 0 && current.ActionId < actions.Count
-                ? actions[current.ActionId]?.Name : null;
-            Log.Info($"[HunterTools] hunter action at x{_hunterSpeed:0.##}: set {current.ActionSet} id {current.ActionId} {name ?? "?"}");
+            try
+            {
+                var current = player.ActionController.CurrentAction;
+                (set, id) = (current.ActionSet, current.ActionId);
+                if (!_actionNames.TryGetValue((set, id), out name))
+                {
+                    if (set is >= 0 and <= 3)
+                    {
+                        var actions = player.ActionController.GetActionList(set);
+                        name = actions.Actions != 0 && actions.Count <= 4096 && id >= 0 && id < actions.Count ? actions[id]?.Name : null;
+                    }
+                    if (_actionNames.Count < 2000) _actionNames[(set, id)] = name;
+                }
+            }
+            catch (Exception error) { if (_seenActions.Add((-1, -1))) Log.Error($"[HunterTools] action name not read: {error.Message}"); }
         }
-        catch (Exception error) { Log.Error($"[HunterTools] action name not read: {error.Message}"); _seenActions.Add((-1, -1)); }
+        _normalAction = ToolRules.KeepsNormalSpeed(name);
+        ApplyHunterSpeed(player);
+        if (player is null || !changed || set is < 0 or > 3 || _seenActions.Count >= 400 || !_seenActions.Add((set, id))) return;
+        Log.Info($"[HunterTools] hunter action at x{_hunterSpeed:0.##}{(_firing && _fireSpeed != 1 ? $", firing x{_fireSpeed:0.##}" : "")}{(_normalAction ? " (kept at x1)" : "")}: set {set} id {id} {name ?? "?"}");
     }
 
     // Game thread: the hold on the local hunter's layer, kept at the game's

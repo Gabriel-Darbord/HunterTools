@@ -12,6 +12,7 @@ public sealed partial class Plugin
     {
         _godmode = _stamina = _bottomlessClip = _autoFire = false;
         _ammoErrors = 0;
+        if (_noKnockback) { _noKnockback = false; _damageDirty = true; }
         _fireSpeed = 1;
         _flightSpeed = 1;
         SetHunterSpeed(1, false);

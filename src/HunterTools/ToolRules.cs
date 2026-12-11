@@ -116,6 +116,18 @@ public static class ToolRules
     public const float MaxFireSpeed = 20;
     public static float FireSpeed(float value) => !float.IsFinite(value) || value < 1.02f ? 1 : Math.Min(value, MaxFireSpeed);
 
+    // No knockback (0.15.0): a monster hit's knockback type (AttackParam+0xA0,
+    // SharpPluginLoader's KnockbackType) becomes NoKnock (39), so it neither
+    // flinches, trips, launches nor pushes the hunter; roars, wind pressure and
+    // tremors are knockback types too. Grabs (pinned, vortex, Vaal Hazak's
+    // drain, 51) are kept: a monster's grab move expects the hunter it holds.
+    public const uint NoKnock = 39;
+    public static uint NoKnockback(uint type) => type is 1 or 2 or 20 or 21 or 48 or 49 or 51 ? type : NoKnock;
+
+    // Actions hunter speed leaves at normal speed (0.15.0): aiming and shooting
+    // the capture net (Common::SLINGER_MUSHI_AMI_*) hung the game above x1.
+    public static bool KeepsNormalSpeed(string? action) => action is not null && action.Contains("MUSHI_AMI", StringComparison.Ordinal);
+
     // Auto fire: a press with no shot seen is released after 200 ms of game
     // time, so at x20 after 10 ms (the release itself lasts one mouse update).
     public const long PressTimeoutMs = 200;

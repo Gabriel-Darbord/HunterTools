@@ -81,6 +81,7 @@ public sealed partial class Plugin
                 : new(_freecam is null ? "Position" : "Camera", ToolRules.FormatPosition(CopyPosition(player)), Tone.Value, "Ctrl+P copy"),
             _guard is null ? new("Godmode", "unavailable", Tone.Alert, "") : Toggle("Godmode", _godmode, "Ctrl+G"),
             Toggle("Stamina", _stamina, "Ctrl+E", "INFINITE"),
+            Toggle("Knockback", _noKnockback, "F9", "NONE"),
             _autoFire ? new("Auto fire", AutoFireState(), Tone.On, "F9") : new("Auto fire", "off", Tone.Off, "F9"),
             _fireSpeed == 1 ? new("Fire speed", "normal", Tone.Off, "F9") : new("Fire speed", $"x{_fireSpeed:0.##}" + (_firing ? ", FIRING" : ""), Tone.Alert, "F9"),
             _bottomlessClip ? new("Ammo", "INFINITE" + (_ammoStatus.Length > 0 ? $" ({_ammoStatus})" : ""), Tone.On, "F9") : new("Ammo", "normal", Tone.Off, "F9"),

@@ -97,6 +97,9 @@ public sealed partial class Plugin
                 ImGui.SameLine();
             }
             if (ImGui.Checkbox("Infinite stamina", ref stamina)) _requests.Enqueue(_ => ToggleStamina());
+            ImGui.SameLine();
+            bool noKnock = _noKnockback;
+            if (ImGui.Checkbox("No knockback", ref noKnock)) _requests.Enqueue(_ => ToggleNoKnockback());
             bool clip = _bottomlessClip;
             if (ImGui.Checkbox("Infinite ammo", ref clip)) _requests.Enqueue(_ => ToggleBottomlessClip());
             if (_bottomlessClip && _ammoStatus is { Length: > 0 } ammoStatus) { ImGui.SameLine(); ImGui.TextColored(Dim, ammoStatus); }

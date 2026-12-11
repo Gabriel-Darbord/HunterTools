@@ -95,6 +95,9 @@ Require(ToolRules.StepSpeed(.5f, 1) == 1 && ToolRules.StepSpeed(2, -1) == 1.5f &
 Require(ToolRules.SpeedFactor(1.01f) == 1 && ToolRules.SpeedFactor(500) == 50 && ToolRules.SpeedFactor(0) == .1f && ToolRules.SpeedFactor(float.NaN) == 1 && ToolRules.SpeedFactor(7) == 7, "Speed sliders");
 Require(ToolRules.ScaleBlend(10, 2) == 5 && ToolRules.ScaleBlend(10, .5f) == 20 && ToolRules.ScaleBlend(0, 2) == 0 && ToolRules.ScaleBlend(10, 0) == 10 && ToolRules.ScaleBlend(-1, 2) == -1, "Blend frames");
 Require(ToolRules.PlausibleClip(3, 6) && ToolRules.PlausibleClip(0, 0) && !ToolRules.PlausibleClip(7, 6) && !ToolRules.PlausibleClip(-1, 6) && !ToolRules.PlausibleClip(0, 500), "Bowgun clip");
+Require(ToolRules.NoKnockback(7) == 39 && ToolRules.NoKnockback(0) == 39 && ToolRules.NoKnockback(5) == 39 && ToolRules.NoKnockback(1) == 1 &&
+    ToolRules.NoKnockback(48) == 48 && ToolRules.NoKnockback(39) == 39 && ToolRules.NoKnockback(18) == 39, "No knockback");
+Require(ToolRules.KeepsNormalSpeed("SLINGER_MUSHI_AMI_MODE_LOOP") && !ToolRules.KeepsNormalSpeed("WALK") && !ToolRules.KeepsNormalSpeed(null), "Net at normal speed");
 var shotBase = new ToolRules.BowgunShot(3, 5, 2, 0, float.NaN, float.NaN);
 Require(ToolRules.ShotFired(shotBase, shotBase with { Loaded = 4 }) && !ToolRules.ShotFired(shotBase, shotBase with { Loaded = 6 }) &&
     !ToolRules.ShotFired(shotBase, shotBase with { Ammo = 4, Loaded = 1 }) && ToolRules.ShotFired(shotBase, shotBase with { Mines = 1 }) &&
