@@ -11,7 +11,7 @@ namespace HunterTools;
 // sMonsterAilment.cs): monster+0x1BC40 is an array of 25 pointers (then a non-
 // ailment pointer); each ailment's data is at pointer+0x148: owner monster +0,
 // active +8 (int), id +0x10 (= index: 1 poison, 2 paralysis, 3 sleep, 7 stun...),
-// max duration +0x14, buildup +0x30, threshold +0x40, time left +0x70, count +0x78
+// max duration +0x14, buildup +0x30, threshold +0x40, time spent +0x70 (counts up), count +0x78
 // (the user's Pink Rathian showed paralysis 516 threshold, count 1; stun count 6).
 // Stamina: monster+0x1C0F0, max +0x1C0F4 (500/500 for large monsters, 10000 for
 // small ones). Every ailment is used only if its owner is the monster and its id
@@ -25,8 +25,11 @@ namespace HunterTools;
 // later the monster's action and the ailment's time left are logged, to see how
 // the game took it.
 //
-// Hunter: the hunter is sent to Common::DAMAGE_PARALYSE_L, DAMAGE_SLEEP_DOWN,
-// DAMAGE_STUN or DAMAGE_FLASH_STUN (blinded) (names from the hunter's action list) with ActionController.DoAction.
+// Hunter (0.18.2): 0.18.1 sent the hunter straight to Common::DAMAGE_PARALYSE_L
+// with ActionController.DoAction and the game crashed inside that action
+// (AccessViolation under DoAction, Windows event log, 2026-12-11): a reaction
+// started by hand lacks the data a real hit prepares. Now monster hits carry the
+// ailment instead (Plugin.Damage, "Monster hits give me"), so the game applies it.
 //
 // Monster perks: infinite stamina keeps every monster's stamina at its maximum;
 // no knockback replaces the flinches, topples and knock-downs
@@ -42,7 +45,6 @@ public sealed partial class Plugin
     private int _monsterReactionLogs;
 
     public enum MonsterAilment { Paralysis = 2, Sleep = 3, Stun = 7, Flash = 9, Poison = 1, Tired = 6 }
-    public enum HunterAilment { Paralysis, Sleep, Stun, Flash }
 
     private static bool TryAilment(nint monster, int id, out nint data)
     {
@@ -103,7 +105,7 @@ public sealed partial class Plugin
         if (!TryAilment(monster.Instance, id, out var data)) { Say($"{name}: {kind} unavailable (ailment data not recognised)."); Log.Info($"[HunterTools] {kind} on {name}: ailment {id} not recognised at +0x1BC40."); return; }
         if (!TryReadFloat(data + 0x14, out var duration) || duration <= 0) duration = kind == MonsterAilment.Poison ? 20 : 10;
         MemoryUtil.GetRef<int>(data + 8) = 1;
-        MemoryUtil.GetRef<float>(data + 0x70) = duration;
+        MemoryUtil.GetRef<float>(data + 0x70) = 0;   // time spent in it: counts up to the max duration (seen in game)
         int action = kind switch
         {
             MonsterAilment.Paralysis => MonsterActionId(monster, "ACTION::DAMAGE_PARALYSE", "ACTION::DAMAGE_PARALYZE"),
@@ -116,26 +118,6 @@ public sealed partial class Plugin
         _ailmentChecks.Add((monster.Instance, kind.ToString(), id, Environment.TickCount64, 0));
         Say($"{name}: {kind.ToString().ToLowerInvariant()}, {duration:0} s" + (kind != MonsterAilment.Poison && action < 0 ? " (no reaction found)" : "") + ".");
         Log.Info($"[HunterTools] {kind} on {name}: ailment active for {duration:0} s, reaction {(action >= 0 ? $"{action} {MonsterActionName(monster, action)}" : "none")}.");
-    }
-
-    private void InflictOnHunter(Player player, HunterAilment kind)
-    {
-        var wanted = kind switch
-        {
-            HunterAilment.Paralysis => "Common::DAMAGE_PARALYSE_L",
-            HunterAilment.Sleep => "Common::DAMAGE_SLEEP_DOWN",
-            HunterAilment.Flash => "Common::DAMAGE_FLASH_STUN",
-            _ => "Common::DAMAGE_STUN",
-        };
-        var list = player.ActionController.GetActionList(1);
-        int id = -1;
-        if (list.Actions != 0 && list.Count is > 0 and <= 4096)
-            for (int i = 0; i < list.Count; i++) if (list[i]?.Name == wanted) { id = i; break; }
-        if (id < 0) { Say($"{kind} unavailable: {wanted} not found."); return; }
-        player.ActionController.DoAction(1, id);
-        _ailmentChecks.Add((player.Instance, "hunter " + kind, -1, Environment.TickCount64, 0));
-        Say($"You: {kind.ToString().ToLowerInvariant()}.");
-        Log.Info($"[HunterTools] {kind} on the hunter: action 1/{id} {wanted}.");
     }
 
     // Game thread, every frame.
@@ -156,13 +138,6 @@ public sealed partial class Plugin
             if (time < due) continue;
             if (check.Step == 0) _ailmentChecks[i] = check with { Step = 1 }; else _ailmentChecks.RemoveAt(i);
             string state;
-            if (check.Ailment < 0)
-            {
-                if (player is null || player.Instance != check.Monster) continue;
-                var current = player.ActionController.CurrentAction;
-                state = $"action {current.ActionSet}/{current.ActionId} {ActionName(player, current.ActionSet, current.ActionId) ?? "?"}";
-            }
-            else
             {
                 var monster = Monster.GetAllMonsters().FirstOrDefault(m => m.Instance == check.Monster);
                 if (monster is null) continue;
@@ -173,7 +148,7 @@ public sealed partial class Plugin
                 {
                     Span<byte> b = stackalloc byte[4];
                     int active = TryReadBytes(data + 8, b) ? BitConverter.ToInt32(b) : -1;
-                    state += $", active {active}" + (TryReadFloat(data + 0x70, out var left) ? $", {left:0.0} s left" : "");
+                    state += $", active {active}" + (TryReadFloat(data + 0x70, out var spent) ? $", {spent:0.0} s in" : "");
                 }
             }
             Log.Info($"[HunterTools] {check.What} after {(check.Step == 0 ? 1 : 5)} s: {state}.");

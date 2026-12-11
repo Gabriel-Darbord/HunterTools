@@ -58,7 +58,7 @@ public sealed partial class Plugin
 
     private bool DamageChanged
     {
-        get { for (int i = 0; i < _damageFactors.Length; i++) if (_damageFactors[i] != 1) return true; return _elementOverride >= 0 || _dealtAll != 1 || _takenAll != 1 || _noKnockback; }
+        get { for (int i = 0; i < _damageFactors.Length; i++) if (_damageFactors[i] != 1) return true; return _elementOverride >= 0 || _dealtAll != 1 || _takenAll != 1 || _noKnockback || _hunterAilmentField >= 0; }
     }
 
     private void SetDamageFactor(bool incoming, Stat stat, float factor)
@@ -71,6 +71,7 @@ public sealed partial class Plugin
     {
         for (int i = 0; i < _damageFactors.Length; i++) Volatile.Write(ref _damageFactors[i], 1);
         _elementOverride = -1;
+        _hunterAilmentField = -1;
         _dealtAll = _takenAll = 1;
         _damageDirty = true;
     }
@@ -153,6 +154,7 @@ public sealed partial class Plugin
             if (value != state.Written[f]) state.Original[f] = value;   // new, or changed by the game
             float factor = Volatile.Read(ref _damageFactors[(int)FieldStat(DamageFields[f]) + (incoming ? 5 : 0)]);
             float wanted = ToolRules.ScaleDamage(state.Original[f], factor);
+            if (incoming && DamageFields[f] == _hunterAilmentField) { wanted = MathF.Max(wanted, HunterAilmentBuildup); factor = 0; }   // any value != 1: counts as changed
             value = state.Written[f] = wanted;
             any |= factor != 1;
         }
@@ -170,9 +172,26 @@ public sealed partial class Plugin
         return any;
     }
 
+    // Monster hits give me (0.18.2): every monster hit and projectile carries a
+    // large buildup of one ailment (the status fields above), so the next hit
+    // that lands gives it to your hunter through the game's own rules.
+    private static readonly int[] HunterAilmentFields = [0x50, 0x58, 0x5C, 0x68, 0x60, 0x70];
+    private static readonly string[] HunterAilmentChoices = ["nothing extra", "poison", "paralysis", "sleep", "stun", "blast", "bleeding"];
+    private const float HunterAilmentBuildup = 1000;
+    private volatile int _hunterAilmentField = -1;
+
+    private void SetHunterAilment(int field)
+    {
+        _hunterAilmentField = field;
+        _damageDirty = true;
+        int at = Array.IndexOf(HunterAilmentFields, field);
+        Say(at < 0 ? "Monster hits: their own ailments." : $"Monster hits now give you {HunterAilmentChoices[at + 1]} (the next one that lands).");
+    }
+
     private string DamageSummary()
     {
         var parts = new List<string>();
+        if (Array.IndexOf(HunterAilmentFields, _hunterAilmentField) is var given and >= 0) parts.Add($"hits give {HunterAilmentChoices[given + 1]}");
         if (_noKnockback) parts.Add("no knockback");
         if (_dealtAll != 1) parts.Add($"all dealt x{_dealtAll:0.##}");
         if (_takenAll != 1) parts.Add($"all taken x{_takenAll:0.##}");

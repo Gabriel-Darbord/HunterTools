@@ -101,8 +101,9 @@ public sealed partial class Plugin
             ImGui.SameLine();
             bool noKnock = _noKnockback;
             if (ImGui.Checkbox("No knockback", ref noKnock)) _requests.Enqueue(_ => ToggleNoKnockback());
-            ImGui.TextColored(Dim, "Inflict on me");
-            foreach (var kind in Enum.GetValues<HunterAilment>()) { ImGui.SameLine(); if (ImGui.SmallButton($"{kind}##me")) _requests.Enqueue(player => InflictOnHunter(player, kind)); }
+            ImGui.SetNextItemWidth(160);
+            int given = Array.IndexOf(HunterAilmentFields, _hunterAilmentField) + 1;
+            if (ImGui.Combo("Monster hits give me##hunter-ailment", ref given, HunterAilmentChoices, HunterAilmentChoices.Length)) { var field = given == 0 ? -1 : HunterAilmentFields[given - 1]; _requests.Enqueue(_ => SetHunterAilment(field)); }
             bool ammo = _infiniteAmmo;
             if (ImGui.Checkbox("Infinite ammo", ref ammo)) _requests.Enqueue(_ => ToggleInfiniteAmmo());
             ImGui.SameLine();
