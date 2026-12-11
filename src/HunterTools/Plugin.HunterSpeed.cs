@@ -39,8 +39,15 @@ public sealed partial class Plugin
     private volatile float _hunterSpeed = 1;
     // Hunter speed x fire speed while firing a bowgun (Plugin.AutoFire).
     // 0.15.0: x1 during the actions ToolRules.KeepsNormalSpeed names (the capture net).
-    private float EffectiveHunterSpeed => _normalAction ? 1 : _firing ? Math.Min(ToolRules.MaxFireSpeed, _hunterSpeed * (_skipFireSpeed ? 1 : _fireSpeed)) : _hunterSpeed;
+    // 0.18.1: Wyvernsnipe (SIT_AIM actions) has its own factor, Snipe speed: recorded
+    // at x1 on 2026-12-11, one snipe is SHOOT_SIT_AIM (0.5 s) then SIT_AIM_IDLE
+    // (0.12 s) with the button held, about 1.6 snipes a second; at fire speed x20
+    // the shot went missing, so the snipe factor is set apart to find its own limit.
+    private float EffectiveHunterSpeed => _normalAction ? 1 : _firing ? Math.Min(ToolRules.MaxFireSpeed, _hunterSpeed * (_skipFireSpeed ? _snipeSpeed : _fireSpeed)) : _hunterSpeed;
     private volatile bool _normalAction, _skipFireSpeed;
+    private volatile float _snipeSpeed = 1;
+    private (int, int) _lastAction = (-1, -1);
+    private int _snipeShots;
     private readonly Dictionary<(int, int), string?> _actionNames = new();
     private nint _speedPlayer;            // local hunter, set on the game thread
     private readonly HashSet<(int, int)> _seenActions = [];
@@ -61,7 +68,7 @@ public sealed partial class Plugin
         _speedPlayer = player?.Instance ?? 0;
         string? name = null;
         int set = -1, id = -1;
-        bool changed = _hunterSpeed != 1 || (_firing && _fireSpeed != 1);
+        bool changed = _hunterSpeed != 1 || _firing;
         if (player is not null && changed)
         {
             try
@@ -74,6 +81,8 @@ public sealed partial class Plugin
         }
         _normalAction = ToolRules.KeepsNormalSpeed(name);
         _skipFireSpeed = ToolRules.SkipsFireSpeed(name);
+        if ((set, id) != _lastAction && name is not null && (name.EndsWith("::SHOOT_SIT_AIM", StringComparison.Ordinal) || name.EndsWith("::SHOOT_SIT_AIM_QUICK", StringComparison.Ordinal))) _snipeShots++;
+        _lastAction = (set, id);
         ApplyHunterSpeed(player);
         if (player is null || !changed || set is < 0 or > 3 || _seenActions.Count >= 400 || !_seenActions.Add((set, id))) return;
         Log.Info($"[HunterTools] hunter action at x{_hunterSpeed:0.##}{(_firing && _fireSpeed != 1 ? $", firing x{_fireSpeed:0.##}" : "")}{(_normalAction ? " (kept at x1)" : _firing && _fireSpeed != 1 && _skipFireSpeed ? " (fire speed off)" : "")}: set {set} id {id} {name ?? "?"}");

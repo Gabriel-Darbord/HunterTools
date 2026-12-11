@@ -45,7 +45,7 @@ public sealed partial class Plugin
         UpdateShotRate(player);
         bool bowgun = player?.CurrentWeaponType is WeaponType.LightBowgun or WeaponType.HeavyBowgun;
         bool allowed = bowgun && focused && !_imguiWantsMouse && !_cursor.Held;   // not while < frees the cursor
-        _firing = allowed && Down(VkLeftButton) && _fireSpeed != 1;
+        _firing = allowed && Down(VkLeftButton) && (_fireSpeed != 1 || _snipeSpeed != 1);
         if (!_autoFire) { _rapid?.Frame(false, false, false, 1); return; }   // the hook stays, passing the button through
         try { _rapid ??= new RapidFire(); }
         catch (Exception error) { _autoFire = false; Say($"Auto fire unavailable: {error.Message}"); Log.Error($"[HunterTools] Auto fire: {error}"); return; }
@@ -56,13 +56,14 @@ public sealed partial class Plugin
     {
         long now = System.Diagnostics.Stopwatch.GetTimestamp(), second = System.Diagnostics.Stopwatch.Frequency;
         if (_shot) _shotTimes.Enqueue(now);
+        for (; _snipeShots > 0; _snipeShots--) _shotTimes.Enqueue(now);   // Wyvernsnipe shots, seen as actions
         while (_shotTimes.Count > 0 && now - _shotTimes.Peek() > second) _shotTimes.Dequeue();
         _shotRate = _shotTimes.Count;
         if (!Down(VkLeftButton) || _shotTimes.Count == 0 || now < _rateLogAt || _rateLogs >= 300) return;
         _rateLogAt = now + 2 * second;
         _rateLogs++;
         var ammo = _lastShot.Ammo;
-        Log.Info($"[HunterTools] firing: {_shotRate:0} shots/s, ammo slot {ammo}, fire speed x{_fireSpeed:0.##}, hunter x{EffectiveHunterSpeed:0.##}{(_bottomlessClip ? ", infinite clip" : "")}{(_noRecoil ? ", no recoil" : "")}{(_autoFire ? ", auto fire" : "")}.");
+        Log.Info($"[HunterTools] firing: {_shotRate:0} shots/s, ammo slot {ammo}, fire speed x{_fireSpeed:0.##}, snipe speed x{_snipeSpeed:0.##}, hunter x{EffectiveHunterSpeed:0.##}{(_bottomlessClip ? ", infinite clip" : "")}{(_noRecoil ? ", no recoil" : "")}{(_autoFire ? ", auto fire" : "")}.");
     }
 
     // Game thread, after UpdateAmmo.

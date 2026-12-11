@@ -83,6 +83,7 @@ public sealed partial class Plugin
             Toggle("Stamina", _stamina, "Ctrl+E", "INFINITE"),
             Toggle("Knockback", _noKnockback, "F9", "NONE"),
             _autoFire ? new("Auto fire", AutoFireState(), Tone.On, "F9") : new("Auto fire", "off", Tone.Off, "F9"),
+            _snipeSpeed == 1 ? new("Snipe speed", "normal", Tone.Off, "F9") : new("Snipe speed", $"x{_snipeSpeed:0.##}", Tone.Alert, "F9"),
             _fireSpeed == 1 ? new("Fire speed", "normal", Tone.Off, "F9") : new("Fire speed", $"x{_fireSpeed:0.##}" + (_firing ? $", FIRING {_shotRate:0}/s" : ""), Tone.Alert, "F9"),
             _bottomlessClip || _infiniteAmmo
                 ? new("Ammo", (_infiniteAmmo && _bottomlessClip ? "INFINITE, NO RELOAD" : _infiniteAmmo ? "INFINITE" : "NO RELOAD") + (_ammoStatus.Length > 0 ? $" ({_ammoStatus})" : ""), Tone.On, "F9")

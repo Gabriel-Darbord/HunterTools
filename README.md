@@ -145,7 +145,9 @@ projects used for reading; see `references.lock.json`.
 
 0.13.0, 2026-12-06: All damage and All damage taken (final health lost, any hit) after x100 raw changed nothing in a joined session. Not tried in game: solo first, then as a guest.
 
-0.18.1, 2026-12-11: No recoil and Fast reload turned themselves off at once: the safety check refused the ammo table because the last five ammo types (Iceborne's special ammo) hold other numbers, up to 30, in the clip array. Those five are now neither checked nor changed (as before, their ids were never changed). Checked against the running game: 2995 ammo entries change over the 198 sheets; on the user's bowgun Normal 1 goes from recoil id 5 to 0 and reload id 5 to 0 (normal reload: no bowgun has a fast reload for it). Not tried in game.
+0.18.1, 2026-12-11: No recoil and Fast reload turned themselves off at once: the safety check refused the ammo table because the last five ammo types (Iceborne's special ammo) hold other numbers, up to 30, in the clip array. Those five are now neither checked nor changed (as before, their ids were never changed). Checked against the running game: 2995 ammo entries change over the 198 sheets; on the user's bowgun Normal 1 goes from recoil id 5 to 0 and reload id 5 to 0 (normal reload: no bowgun has a fast reload for it).
+- Snipe speed (F9 Hunter section, under Fire speed; status row): its own speed factor for Wyvernsnipe (SIT_AIM actions), which fire speed leaves alone since its shot went missing at x20. Recorded at x1 with the button held: SHOOT_SIT_AIM 0.5 s, then SIT_AIM_IDLE 0.12 s, about 1.6 snipes a second. Snipes count in the shots-per-second readout and log, to find the highest speed that still fires.
+Not tried in game: all of the above.
 
 0.18.0, 2026-12-11: from the user's test of 0.17.0 (no bullets at fire speed x50; moving actions left out of fire speed took the boost away; damage sliders still missed bowgun shots, the resource hook saw no attack file):
 - Fire speed applies to moving again (the user's choice: fast legs with a fast fire rate); only Wyvernsnipe is left out.
