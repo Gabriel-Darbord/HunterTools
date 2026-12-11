@@ -102,28 +102,32 @@ public sealed partial class Plugin
         _damageDirty = false;
         if (!DamageChanged && _params.Count == 0) { _damageStatus = ""; return; }
 
-        int yours = 0, theirs = 0;
+        int yours = 0, theirs = 0, shells = 0;
         var seen = new HashSet<nint>();
+        void Scan(AttackParamResource? resource, bool incoming, bool shell)
+        {
+            if (resource is null || resource.Instance == 0) return;
+            var type = resource.Type;
+            bool monsterHits = type is AttackParamType.Monster or AttackParamType.MonsterShell;
+            bool hunterHits = type is AttackParamType.Player or AttackParamType.PlayerShell;
+            if (!(incoming ? monsterHits : hunterHits)) return;
+            var list = resource.AttackParams;
+            uint length = list.Length;
+            if (length > 4096) return;
+            for (int i = 0; i < length; i++)
+            {
+                var param = list[i];
+                if (param is null || param.Instance == 0 || !seen.Add(param.Instance)) continue;
+                if (!ApplyDamage(param.Instance, incoming)) continue;
+                if (incoming) theirs++; else yours++;
+                if (shell) shells++;
+            }
+        }
         foreach (var (component, incoming) in DamageSources(player))
             foreach (var collision in Collisions(component))
-            {
-                var resource = collision.AttackParam;
-                if (resource is null || resource.Instance == 0) continue;
-                var type = resource.Type;
-                bool monsterHits = type is AttackParamType.Monster or AttackParamType.MonsterShell;
-                bool hunterHits = type is AttackParamType.Player or AttackParamType.PlayerShell;
-                if (!(incoming ? monsterHits : hunterHits)) continue;
-                var list = resource.AttackParams;
-                uint length = list.Length;
-                if (length > 4096) continue;
-                for (int i = 0; i < length; i++)
-                {
-                    var param = list[i];
-                    if (param is null || param.Instance == 0 || !seen.Add(param.Instance)) continue;
-                    if (ApplyDamage(param.Instance, incoming)) { if (incoming) theirs++; else yours++; }
-                }
-            }
-        if (dirty && DamageChanged) Log.Info($"[HunterTools] Damage scan: {yours} of your hits, {theirs} monster hits adjusted (attack data of your hunter, your weapon and {Monster.GetAllMonsters().Count()} monsters; bowgun and bow shots are not in it).");
+                Scan(collision.AttackParam, incoming, false);
+        foreach (var (resource, incoming) in ShellAttacks()) Scan(resource, incoming, true);
+        if (dirty && DamageChanged) Log.Info($"[HunterTools] Damage scan: {yours} of your hits, {theirs} monster hits adjusted, {shells} of them shots and projectiles (attack data of your hunter, your weapon, {Monster.GetAllMonsters().Count()} monsters and {_shellAttacks.Count} loaded attack files).");
         // Params no longer reachable: forget them (their resource may be gone).
         foreach (var gone in _params.Keys.Where(k => !seen.Contains(k)).ToArray()) _params.Remove(gone);
         _damageStatus = DamageChanged ? $"{yours} of your hits, {theirs} monster hits adjusted" : "";
