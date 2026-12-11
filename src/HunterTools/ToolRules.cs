@@ -190,6 +190,22 @@ public static class ToolRules
         && Reactions.Any(r => action.Contains(r, StringComparison.Ordinal))
         && !ReactionsKept.Any(k => action.Contains(k, StringComparison.Ordinal));
 
+    // 0.18.1: monster no knockback. Reaction names from the action lists of three
+    // large monsters read in the running game (2026-12-11): flinches (DAMAGE_LOW,
+    // _HIGH, _HEAD_LOW, _TAIL_BREAK, _PETIT, _SUPER, _COUNTER), topples and
+    // knock-downs (DAMAGE_DOWN*, _RUSH_DOWN, _DROP_TO_GROUND, SWIM_DAMAGE_DOWN_*),
+    // knocked out of the air (DAMAGE_FLY, _AIR) and hits by rocks, Dragonator and
+    // Palico mines. Ailments, traps, capture, flash, vines, clutch claw, mounting,
+    // slides and deaths are not in the list.
+    private static readonly string[] MonsterReactions =
+        ["DAMAGE_LOW", "DAMAGE_HIGH", "DAMAGE_HEAD_LOW", "DAMAGE_TAIL_BREAK", "DAMAGE_PETIT", "DAMAGE_SUPER", "DAMAGE_COUNTER",
+         "DAMAGE_DOWN", "DAMAGE_RUSH_DOWN", "DAMAGE_RUSH_TURN_DOWN", "DAMAGE_DROP_TO_GROUND", "SWIM_DAMAGE_LOW", "SWIM_DAMAGE_DOWN_",
+         "DAMAGE_ROCK", "DAMAGE_DRAGON_CANNON", "DAMAGE_OTOMO_MINE"];
+    private static readonly string[] MonsterReactionsExact = ["ACTION::DAMAGE_FLY", "ACTION::DAMAGE_AIR"];
+    public static bool MonsterReactionCancelled(string? action) =>
+        action is not null && action.StartsWith("ACTION::", StringComparison.Ordinal)
+        && (MonsterReactionsExact.Contains(action) || MonsterReactions.Any(r => action.AsSpan(8).StartsWith(r, StringComparison.Ordinal)));
+
     // 0.17.0: fire speed (not hunter speed) leaves Wyvernsnipe (SIT_AIM) at the
     // hunter speed: sped up, its shot went missing. Leaving moving actions out too
     // (walk, turn, dodge...) took the fire rate boost away as well, so the user

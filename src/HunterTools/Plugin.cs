@@ -156,6 +156,7 @@ public sealed partial class Plugin : IPlugin
         UpdateShellTable();
         RememberLoaded(player);
         UpdateMonsters();
+        UpdateAilments(player);
         RunRequests(player);
         UpdateDamage(player);
         CollectHitboxes(player);

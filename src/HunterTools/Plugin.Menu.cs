@@ -101,6 +101,8 @@ public sealed partial class Plugin
             ImGui.SameLine();
             bool noKnock = _noKnockback;
             if (ImGui.Checkbox("No knockback", ref noKnock)) _requests.Enqueue(_ => ToggleNoKnockback());
+            ImGui.TextColored(Dim, "Inflict on me");
+            foreach (var kind in Enum.GetValues<HunterAilment>()) { ImGui.SameLine(); if (ImGui.SmallButton($"{kind}##me")) _requests.Enqueue(player => InflictOnHunter(player, kind)); }
             bool ammo = _infiniteAmmo;
             if (ImGui.Checkbox("Infinite ammo", ref ammo)) _requests.Enqueue(_ => ToggleInfiniteAmmo());
             ImGui.SameLine();
@@ -162,7 +164,8 @@ public sealed partial class Plugin
                 if (ImGui.Button(menu.Frozen ? "Unfreeze" : "Freeze")) _requests.Enqueue(ToggleFreeze);
                 ImGui.SameLine();
                 if (ImGui.Button("Kill")) _requests.Enqueue(KillTarget);
-                ImGui.SameLine();
+                ImGui.TextColored(Dim, "Inflict");
+                foreach (var kind in Enum.GetValues<MonsterAilment>()) { ImGui.SameLine(); if (ImGui.SmallButton($"{kind}##monster")) _requests.Enqueue(player => InflictOnTarget(player, kind)); }
             }
             if (ImGui.Button("Next target")) _requests.Enqueue(NextTarget);
             if (ImGui.Button("Freeze / unfreeze all")) _requests.Enqueue(ToggleFreezeAll);
@@ -178,6 +181,11 @@ public sealed partial class Plugin
                 var speed = ToolRules.SpeedFactor(monsterSpeed);
                 _requests.Enqueue(_ => { _bulletTimeBefore = null; SetMonsterSpeed(speed, false); });
             }
+            bool monsterStamina = _monsterStamina;
+            if (ImGui.Checkbox("Monsters: infinite stamina", ref monsterStamina)) _requests.Enqueue(_ => ToggleMonsterStamina());
+            ImGui.SameLine();
+            bool monsterNoKnock = _monsterNoKnockback;
+            if (ImGui.Checkbox("Monsters: no knockback", ref monsterNoKnock)) _requests.Enqueue(_ => ToggleMonsterNoKnockback());
             bool hitboxes = _hitboxes;
             if (ImGui.Checkbox("Hitboxes", ref hitboxes)) _requests.Enqueue(_ => ToggleHitboxes());
             ImGui.SameLine();

@@ -27,6 +27,7 @@ public sealed partial class Plugin
         SetMonsterSpeed(1, false);
         if (_hitboxes) { _hitboxes = false; _shapes = []; _hitboxStats = ""; _scanMs = 0; }
         _hunterHitboxes = false;
+        _monsterStamina = _monsterNoKnockback = false;
     }
 
     private void ResetWeapons()
