@@ -182,6 +182,7 @@ public sealed partial class Plugin
             ImGui.TextColored(Dim, "Your hits");
             float dealtAll = _dealtAll;
             if (FactorSlider("All damage##out", ref dealtAll)) _dealtAll = ToolRules.DamageFactor(MathF.Abs(dealtAll - 1) < .02f ? 1 : dealtAll);
+            if (_dealtAll < .1f) ImGui.TextColored(Accent, _dealtAll == 0 ? "x0: monsters take no damage at all." : "Monsters take almost no damage.");
             DamageSlider(false, Stat.Raw, "Raw##out");
             DamageSlider(false, Stat.Element, "Element##out");
             DamageSlider(false, Stat.Status, "Status buildup##out");

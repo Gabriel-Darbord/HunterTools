@@ -315,8 +315,15 @@ public sealed partial class Plugin : IPlugin
     // overwritten by the host.
     private readonly Dictionary<nint, float> _lastMonsterHealth = new();
 
+    private float _loggedDealt = 1;
+
     private void ScaleMonsterDamage(float factor)
     {
+        if (factor != _loggedDealt && !Down(VkLeftButton))
+        {
+            _loggedDealt = factor;
+            Log.Info($"[HunterTools] All damage x{factor:0.###}{(factor == 0 ? ": monsters take no damage" : "")}.");
+        }
         if (factor == 1) { _lastMonsterHealth.Clear(); return; }
         var seen = new HashSet<nint>();
         foreach (var monster in Monster.GetAllMonsters())
