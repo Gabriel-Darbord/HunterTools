@@ -28,8 +28,11 @@ public sealed partial class Plugin
         {
             var name = dti.Name;
             // Research for no recoil (bowgun ammo tables): where the shell table loads. Read only.
-            if (name is "rShellTable" && Interlocked.Increment(ref _tableLogs) <= 8)
-                Log.Info($"[HunterTools] research: {name} {path} at 0x{resource.Instance:X}.");
+            if (name == "rShellTable" && path.Replace('/', '\\').Equals(@"common\equip\shell_table", StringComparison.OrdinalIgnoreCase))
+            {
+                if (_shellTable?.Instance != resource.Instance) _shellTable = new Resource(resource.Instance);   // our own reference
+                if (Interlocked.Increment(ref _tableLogs) <= 4) Log.Info($"[HunterTools] Ammo table loaded: {path}.");
+            }
             if (name != "rAttackParam" || _shellAttacks.ContainsKey(resource.Instance)) return;
             _shellAttacks.TryAdd(resource.Instance, (new AttackParamResource(resource.Instance), path));   // our own reference
         }

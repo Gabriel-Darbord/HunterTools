@@ -39,7 +39,7 @@ public sealed partial class Plugin
     private volatile float _hunterSpeed = 1;
     // Hunter speed x fire speed while firing a bowgun (Plugin.AutoFire).
     // 0.15.0: x1 during the actions ToolRules.KeepsNormalSpeed names (the capture net).
-    private float EffectiveHunterSpeed => _normalAction ? 1 : Math.Min(ToolRules.MaxSpeed * ToolRules.MaxFireSpeed, _hunterSpeed * (_firing && !_skipFireSpeed ? _fireSpeed : 1));
+    private float EffectiveHunterSpeed => _normalAction ? 1 : _firing ? Math.Min(ToolRules.MaxFireSpeed, _hunterSpeed * (_skipFireSpeed ? 1 : _fireSpeed)) : _hunterSpeed;
     private volatile bool _normalAction, _skipFireSpeed;
     private readonly Dictionary<(int, int), string?> _actionNames = new();
     private nint _speedPlayer;            // local hunter, set on the game thread

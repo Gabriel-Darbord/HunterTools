@@ -10,7 +10,7 @@ public sealed partial class Plugin
 {
     private void ResetHunter()
     {
-        _godmode = _stamina = _bottomlessClip = _infiniteAmmo = _autoFire = false;
+        _godmode = _stamina = _bottomlessClip = _infiniteAmmo = _autoFire = _noRecoil = _fastReload = false;
         _ammoErrors = 0;
         if (_noKnockback) { _noKnockback = false; _damageDirty = true; }
         _fireSpeed = 1;

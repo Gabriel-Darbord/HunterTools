@@ -62,6 +62,7 @@ public sealed partial class Plugin : IPlugin
             RestoreCamera();
             try { RestoreMonsters(); } catch (Exception error) { Log.Error($"[HunterTools] Monster restore failed: {error.Message}"); }
             RestoreDamage(CurrentPlayer());
+            try { RestoreShellTable(); } catch (Exception error) { Log.Error($"[HunterTools] Ammo table not restored: {error.Message}"); }
             try { ReturnShells(); } catch (Exception error) { Log.Error($"[HunterTools] Monster weapon lists not returned: {error.Message}"); }
             _shapes = [];
             _guard?.Dispose(); _guard = null;
@@ -152,6 +153,7 @@ public sealed partial class Plugin : IPlugin
         UpdateTools(player);
         UpdateAutoFire(player, focused);   // before the refill: it watches the clip drop
         UpdateAmmo(player);
+        UpdateShellTable();
         RememberLoaded(player);
         UpdateMonsters();
         RunRequests(player);

@@ -117,11 +117,14 @@ public static class ToolRules
     // Bowgun clip entry: clip size 0 to 99, loaded rounds within it.
     public static bool PlausibleClip(int loaded, int clip) => clip is >= 0 and <= 99 && loaded >= 0 && loaded <= clip;
     // Bowgun fire speed: hunter speed factor while firing, 1 (off) to 20.
-    // 0.17.0: up to x50. The game fires one shot per click and a click needs a
-    // frame pressed and a frame released, so at 60 frames a second about 30
-    // shots a second is the most auto fire can reach (x23 for a 0.78 s shot);
-    // higher values change nothing but cost nothing.
-    public const float MaxFireSpeed = 50;
+    // The game fires one shot per click and a click needs a frame pressed and a
+    // frame released, so at 60 frames a second about 30 shots a second is the
+    // most auto fire can reach (x23 for a 0.78 s shot). 0.17.0 tried x50: the
+    // user saw the casings fly out but no bullet and no damage (the frame that
+    // spawns the bullet is skipped), while x20 fired fine. So x20 is the top,
+    // and while firing the hunter's whole speed (hunter speed x fire speed) is
+    // held at x20 too.
+    public const float MaxFireSpeed = 20;
     public static float FireSpeed(float value) => !float.IsFinite(value) || value < 1.02f ? 1 : Math.Min(value, MaxFireSpeed);
 
     // No knockback (0.15.0): a monster hit's knockback type (AttackParam+0xA0,
@@ -135,6 +138,40 @@ public static class ToolRules
     // Actions hunter speed leaves at normal speed (0.15.0): aiming and shooting
     // the capture net (Common::SLINGER_MUSHI_AMI_*) hung the game above x1.
     public static bool KeepsNormalSpeed(string? action) => action is not null && action.Contains("MUSHI_AMI", StringComparison.Ordinal);
+
+    // Bowgun ammo table ids (Plugin.ShellTable), from MHW-Editor's lookups.
+    // Recoil: kind (N normal, C cluster, R rapid fire) and level (+1 lowest);
+    // null: auto-reload (10), Wyvern (17), sticky rapid fire (35), unknown.
+    public static (char Kind, int Level)? RecoilKind(byte id) => id switch
+    {
+        0 => ('N', 1), 1 or 2 or 3 or 36 => ('N', 2), 24 or 11 or 7 or 20 or 5 or 4 or 32 => ('N', 3),
+        25 or 19 or 8 or 12 or 13 or 6 or 9 or 21 => ('N', 4),
+        18 => ('C', 1), 27 or 14 => ('C', 2), 26 or 22 or 15 or 23 or 16 => ('C', 3),
+        29 or 28 or 30 or 34 => ('R', 2), 33 or 31 => ('R', 3),
+        _ => null,
+    };
+    public static bool KnownRecoil(byte id) => RecoilKind(id) is not null || id is 10 or 17 or 35;
+    // Reload: 0 fast, 1 normal, 2 slow, 3 very slow.
+    public static int? ReloadRank(byte id) => id switch
+    {
+        17 => 0, 14 or 0 or 1 or 18 => 1, 15 or 3 or 2 or 16 or 4 or 5 or 11 => 2,
+        19 or 13 or 8 or 12 or 20 or 9 or 6 or 7 or 10 => 3, _ => null,
+    };
+    // The lowest recoil of the same kind among the ids used for this ammo type (seen), else the id itself.
+    public static byte LowestRecoil(byte id, IReadOnlyCollection<byte> seen)
+    {
+        if (RecoilKind(id) is not { } kind) return id;
+        var better = seen.Where(s => RecoilKind(s) is { } k && k.Kind == kind.Kind && k.Level < kind.Level)
+            .GroupBy(s => s).OrderBy(g => RecoilKind(g.Key)!.Value.Level).ThenByDescending(g => g.Count()).ThenBy(g => g.Key).FirstOrDefault();
+        return better?.Key ?? id;
+    }
+    public static byte FastestReload(byte id, IReadOnlyCollection<byte> seen)
+    {
+        if (ReloadRank(id) is not { } rank) return id;
+        var better = seen.Where(s => ReloadRank(s) < rank)
+            .GroupBy(s => s).OrderBy(g => ReloadRank(g.Key)).ThenByDescending(g => g.Count()).ThenBy(g => g.Key).FirstOrDefault();
+        return better?.Key ?? id;
+    }
 
     // No knockback (0.17.0): hit reactions of the hunter replaced by idle when the
     // game starts them (names from the running game, notes/hunter-actions-hbg.txt
@@ -152,11 +189,11 @@ public static class ToolRules
         && Reactions.Any(r => action.Contains(r, StringComparison.Ordinal))
         && !ReactionsKept.Any(k => action.Contains(k, StringComparison.Ordinal));
 
-    // 0.17.0: fire speed (not hunter speed) leaves these actions at the hunter
-    // speed: moving while aiming (walk, turn, dodge, jump...), so firing no longer
-    // speeds up the legs, and Wyvernsnipe (SIT_AIM), which misbehaved sped up.
-    private static readonly string[] FireSpeedSkips =
-        ["WALK", "DASH", "RUN", "TURN", "DODGE", "STEP", "SLIDING", "JUMP", "FALL", "LAND", "UKEMI", "CLIMB", "SIT_AIM"];
+    // 0.17.0: fire speed (not hunter speed) leaves Wyvernsnipe (SIT_AIM) at the
+    // hunter speed: sped up, its shot went missing. Leaving moving actions out too
+    // (walk, turn, dodge...) took the fire rate boost away as well, so the user
+    // chose to keep fast legs with a fast fire rate.
+    private static readonly string[] FireSpeedSkips = ["SIT_AIM"];
     public static bool SkipsFireSpeed(string? action) => action is not null && FireSpeedSkips.Any(k => action.Contains(k, StringComparison.Ordinal));
 
     // Auto fire: a press with no shot seen is released after 200 ms of game

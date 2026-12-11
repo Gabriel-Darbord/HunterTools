@@ -106,6 +106,12 @@ public sealed partial class Plugin
             ImGui.SameLine();
             bool clip = _bottomlessClip;
             if (ImGui.Checkbox("Infinite clip (no reload)", ref clip)) _requests.Enqueue(_ => ToggleBottomlessClip());
+            bool noRecoil = _noRecoil;
+            if (ImGui.Checkbox("No recoil", ref noRecoil)) _requests.Enqueue(_ => ToggleNoRecoil());
+            ImGui.SameLine();
+            bool fastReload = _fastReload;
+            if (ImGui.Checkbox("Fast reload", ref fastReload)) _requests.Enqueue(_ => ToggleFastReload());
+            if ((_noRecoil || _fastReload) && _tableStatus is { Length: > 0 } tableStatus) ImGui.TextColored(Dim, tableStatus);
             if ((_bottomlessClip || _infiniteAmmo) && _ammoStatus is { Length: > 0 } ammoStatus) { ImGui.SameLine(); ImGui.TextColored(Dim, ammoStatus); }
             bool autoFire = _autoFire;
             if (ImGui.Checkbox("Auto fire", ref autoFire)) _requests.Enqueue(_ => ToggleAutoFire());
