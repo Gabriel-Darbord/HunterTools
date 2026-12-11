@@ -5,8 +5,9 @@ using SharpPluginLoader.Core.Memory;
 
 namespace HunterTools;
 
-// Hunter speed: multiplies the playback speed of the local hunter's body
-// animation layer (player+0x468, layer speed +0x11C). Movement in MH:W follows
+// Hunter speed: multiplies the playback speed of the local hunter's
+// animations (since 0.16.0 through the game's per-frame speed request, below;
+// the notes up to "Every layer" describe the older method). Movement in MH:W follows
 // the animation (root motion), so walking, running and every other motion of
 // the hunter play faster or slower; other hunters, the Palico and monsters
 // are untouched.
@@ -42,8 +43,6 @@ public sealed partial class Plugin
     private volatile bool _normalAction;
     private readonly Dictionary<(int, int), string?> _actionNames = new();
     private nint _speedPlayer;            // local hunter, set on the game thread
-    private nint _speedLayer;             // layer we last wrote to
-    private float _speedBase = 1, _speedWritten = float.NaN;
     private readonly HashSet<(int, int)> _seenActions = [];
 
     private void StepHunterSpeed(int direction) => SetHunterSpeed(ToolRules.StepSpeed(_hunterSpeed, direction));
@@ -87,140 +86,72 @@ public sealed partial class Plugin
         Log.Info($"[HunterTools] hunter action at x{_hunterSpeed:0.##}{(_firing && _fireSpeed != 1 ? $", firing x{_fireSpeed:0.##}" : "")}{(_normalAction ? " (kept at x1)" : "")}: set {set} id {id} {name ?? "?"}");
     }
 
-    // Game thread: the hold on the local hunter's layer, kept at the game's
-    // speed x factor.
+    // 0.16.0: the game's own per-frame speed request. In the hunter's update
+    // (MonsterHunterWorld.exe+0x1F637A0, game build 421810) the body layer's
+    // speed is [player+0xE188] x [+0xE180] x [+0xE18C] x ... and the four
+    // partial layers' speed [player+0xE190] x [+0xE180] x ...; each is written
+    // to every motion slot of the layer, then [player+0xE180] is set back to
+    // 1.0. So +0xE180 is a one-frame speed request on every layer and slot of
+    // the hunter, as Monster+0x1D8A8 is for monsters. HunterTools multiplies it
+    // each frame from OnUpdate, after checking the three instructions that use
+    // it (bytes below): a mismatch turns hunter speed off instead of guessing.
+    // 0.4.0 to 0.15.0 held the first speed slot of each layer instead
+    // (SharpPluginLoader's LockSpeed, then reads back), which missed the other
+    // three slots: bowgun firing and recoil play in them, so fire speed never
+    // changed the fire rate (found in game on 2026-12-11).
+    public const int FrameSpeedField = 0xE180;
+    private static readonly (int Rva, string Bytes)[] FrameSpeedCode =
+    [
+        (0x1F65ECD, "F3410F598E80E10000"),       // mulss xmm1, [r14+0xE180]: body layer
+        (0x1F65F09, "F3410F59B680E10000"),       // mulss xmm6, [r14+0xE180]: partial layers
+        (0x1F65F5C, "41C78680E100000000803F"),   // mov [r14+0xE180], 1.0: reset after use
+    ];
+    private bool? _frameSpeedChecked;
+    private float _frameSpeedWritten = float.NaN;
+
+    private bool FrameSpeedAvailable()
+    {
+        if (_frameSpeedChecked is { } known) return known;
+        try
+        {
+            using var process = System.Diagnostics.Process.GetCurrentProcess();
+            var image = process.MainModule!.BaseAddress;
+            _frameSpeedChecked = FrameSpeedCode.All(c => Matches(image + c.Rva, c.Bytes));
+        }
+        catch { _frameSpeedChecked = false; }
+        if (_frameSpeedChecked == false)
+        {
+            Log.Error("[HunterTools] Hunter speed off: the hunter update differs from game build 421810.");
+            Say("Hunter speed unavailable: unknown game version.");
+        }
+        return _frameSpeedChecked.Value;
+    }
+
+    private static bool Matches(nint address, string hex)
+    {
+        var expected = Convert.FromHexString(hex);
+        var actual = new byte[expected.Length];
+        System.Runtime.InteropServices.Marshal.Copy(address, actual, 0, actual.Length);
+        return actual.AsSpan().SequenceEqual(expected);
+    }
+
+    // Game thread, once a frame. The request is multiplied, not set, so a
+    // request made by the game itself keeps its shape; a value still equal to
+    // our last write was not used yet (no hunter update since) and is left as it is.
     private void ApplyHunterSpeed(Player? player)
     {
         float factor = EffectiveHunterSpeed;
-        if (player is null) { ReleaseSpeed(null); return; }
-        if (factor == 1 && _speedLayer == 0) return;
-        var layer = player.AnimationLayer;
-        if (layer is null || layer.Instance == 0) { ReleaseSpeed(null); return; }
-        if (layer.Instance != _speedLayer) ReleaseSpeed(null);
-        var held = layer.LockedSpeed;
-        bool ours = _speedLayer == layer.Instance && held is { } h && MathF.Abs(h - _speedWritten) < 1e-5f;
-        if (held is not null && !ours) { _speedLayer = 0; _speedWritten = float.NaN; return; }   // another plugin's hold
-        float current = layer.Speed;
-        float baseSpeed = ours && MathF.Abs(current - _speedWritten) < 1e-5f ? _speedBase : current;
-        _speedBase = baseSpeed;
-        if (factor == 1) { ReleaseSpeed(layer); return; }
-        if (!float.IsFinite(baseSpeed) || baseSpeed < 0 || baseSpeed > 10) return;
-        _speedLayer = layer.Instance;
-        _speedWritten = baseSpeed * factor;
-        layer.LockSpeed(_speedWritten);
-        ApplySubLayers(layer.Instance, factor);
+        if (player is null || player.Instance == 0 || factor == 1) { _frameSpeedWritten = float.NaN; return; }
+        if (!FrameSpeedAvailable()) { _hunterSpeed = 1; return; }
+        ref float request = ref MemoryUtil.GetRef<float>(player.Instance + FrameSpeedField);
+        float current = request;
+        if (current == _frameSpeedWritten) return;
+        if (!float.IsFinite(current) || current <= 0 || current > 10) return;
+        request = _frameSpeedWritten = current * factor;
     }
 
-    private const int ComponentSize = 0xE2A0, MotionLayerSize = 0x2570, FirstLayerSpeed = 0x11C;
-    private int[]? _layerStarts;          // offsets of the motion layers in the component
-    private int _layerSpeedOffset;        // speed offset inside a motion layer
-    private nint _layerVtable;
-    private bool _layersUnknown;
-    private nint _subComponent;
-    private float[] _subBase = [], _subWritten = [];
-
-    private bool FindLayers(nint component)
-    {
-        if (_layerStarts is not null) return true;
-        if (_layersUnknown) return false;
-        var starts = new List<int>();
-        nint vtable = 0;
-        for (int offset = 0x40; offset + 8 <= ComponentSize; offset += 8)
-        {
-            var at = component + offset;
-            if (!LooksLikeMtObject(at)) continue;
-            var dti = new MtObject(at).GetDti();
-            if (dti is null || dti.Name != "nAnimation::Layer::MotionLayer") continue;
-            vtable = MemoryUtil.Read<nint>(at);
-            starts.Add(offset);
-            offset += MotionLayerSize - 8;
-        }
-        int speed = starts.Count > 0 ? FirstLayerSpeed - starts[0] : -1;
-        if (starts.Count == 0 || speed is < 8 or >= MotionLayerSize || starts.Any(x => x + speed + 4 > ComponentSize))
-        {
-            _layersUnknown = true;
-            Log.Warn($"[HunterTools] Hunter speed: motion layers not found ({starts.Count}); only the body layer is sped up.");
-            return false;
-        }
-        _layerStarts = starts.ToArray(); _layerSpeedOffset = speed; _layerVtable = vtable;
-        Log.Info($"[HunterTools] Hunter speed: {starts.Count} motion layers at {string.Join(", ", starts.Select(x => $"+0x{x:X}"))}, speed at layer+0x{speed:X}.");
-        return true;
-    }
-
-    private static (nint Base, long Size) _module;
-
-    // An MtObject inside the game module's types: its vtable lies in the game
-    // module and its DTI getter (virtual 4) is "lea rax, [dti]; ret", the check
-    // newer SharpPluginLoader versions do in MtObject.IsInstance.
-    private static bool LooksLikeMtObject(nint at)
-    {
-        if (_module.Base == 0)
-        {
-            using var process = System.Diagnostics.Process.GetCurrentProcess();
-            var module = process.MainModule!;
-            _module = (module.BaseAddress, module.ModuleMemorySize);
-        }
-        bool Inside(nint address, int length) => address >= _module.Base && address + length <= _module.Base + (nint)_module.Size;
-        var vtable = MemoryUtil.Read<nint>(at);
-        if (!Inside(vtable, 0x28)) return false;
-        var getter = MemoryUtil.Read<nint>(vtable + 0x20);
-        if (!Inside(getter, 8)) return false;
-        var code = MemoryUtil.Read<ulong>(getter);
-        return (code & 0xFFFFFF) == 0x058D48 && (code >> 56) == 0xC3;
-    }
-
-    // Layers after the first: game speed read back, our multiple written.
-    private void ApplySubLayers(nint component, float factor)
-    {
-        if (!FindLayers(component)) return;
-        var starts = _layerStarts!;
-        if (component != _subComponent || _subBase.Length != starts.Length)
-        {
-            _subComponent = component;
-            _subBase = new float[starts.Length]; _subWritten = new float[starts.Length];
-            Array.Fill(_subWritten, float.NaN);
-        }
-        for (int i = 1; i < starts.Length; i++)
-        {
-            if (MemoryUtil.Read<nint>(component + starts[i]) != _layerVtable) continue;
-            ref float speed = ref MemoryUtil.GetRef<float>(component + starts[i] + _layerSpeedOffset);
-            float current = speed;
-            float baseSpeed = MathF.Abs(current - _subWritten[i]) < 1e-5f ? _subBase[i] : current;
-            _subBase[i] = baseSpeed;
-            if (factor == 1)
-            {
-                if (MathF.Abs(current - _subWritten[i]) < 1e-5f) speed = baseSpeed;
-                _subWritten[i] = float.NaN;
-                continue;
-            }
-            if (!float.IsFinite(baseSpeed) || baseSpeed < 0 || baseSpeed > 10) continue;
-            speed = _subWritten[i] = baseSpeed * factor;
-        }
-    }
-
-    // Takes our hold off and, if the layer still plays at it, writes the game's speed back.
-    private void ReleaseSpeed(AnimationLayerComponent? layer)
-    {
-        if (_speedLayer == 0) return;
-        if (layer is not null && layer.Instance == _subComponent) ApplySubLayers(layer.Instance, 1);
-        _subComponent = 0;
-        var ours = layer is not null && layer.Instance == _speedLayer ? layer : new AnimationLayerComponent(_speedLayer);
-        if (ours.LockedSpeed is { } held && MathF.Abs(held - _speedWritten) < 1e-5f)
-        {
-            ours.UnlockSpeed();
-            if (layer is not null && MathF.Abs(layer.Speed - _speedWritten) < 1e-5f && float.IsFinite(_speedBase)) layer.Speed = _speedBase;
-        }
-        _speedLayer = 0; _speedWritten = float.NaN;
-    }
-
-    // Unload: hold off, game speed back on the live layer.
-    private void RestoreHunterSpeed()
-    {
-        _hunterSpeed = 1;
-        try { ReleaseSpeed(CurrentPlayer()?.AnimationLayer); }
-        catch (Exception error) { Log.Error($"[HunterTools] Hunter speed not restored: {error.Message}"); }
-        _speedLayer = 0; _speedWritten = float.NaN;
-    }
+    // Unload: nothing is held; the game resets the request after each use.
+    private void RestoreHunterSpeed() { _hunterSpeed = 1; _frameSpeedWritten = float.NaN; }
 
     // Blends between two motions (walk into sprint, run into stop...) last a
     // number of interpolation frames that the layer speed does not shorten:
