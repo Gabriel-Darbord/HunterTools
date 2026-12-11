@@ -17,7 +17,10 @@ namespace HunterTools;
 // Layouts, all from the SharpPluginLoader 2.0.0 source:
 //   component +0x150 MtArray<Node> (length +0x8, data +0x18)
 //   node +0x50 MtArray<Geometry>, +0xB1 IsActive
-//   geometry +0x18 MtGeometry: type +0x8, shape data +0x10
+//   geometry +0x18 MtGeometry: type +0x8, shape data +0x20 (0.17.0: read in the
+//   running game on 2026-12-11, capsule ends +0x20/+0x30 and radius +0x40, sphere
+//   centre +0x20 and radius +0x2C; until then +0x10 was read, which gave no
+//   shape at all: the user saw nothing, even for the hunter)
 // Game test 2026-12-05 (Seliana): a sphere was drawn at the hunter's feet, so
 // the shapes are in world space. The hunter's own shapes are now off by
 // default (F9 menu). Each node and each geometry costs one read, the whole
@@ -25,7 +28,7 @@ namespace HunterTools;
 public sealed partial class Plugin
 {
     private const int MaxNodes = 128, MaxGeometries = 32, MaxPrimitives = 256, MaxReads = 600;
-    private const int NodeBytes = 0xB8, GeometryHeaderBytes = 0x20, ShapeBytes = 0x10 + ToolRules.GeometryBytes;
+    private const int NodeBytes = 0xB8, GeometryHeaderBytes = 0x20, ShapeBytes = ShapeData + ToolRules.GeometryBytes, ShapeData = 0x20;
     private static readonly Vector4 MonsterColor = new(1, .15f, .1f, .35f), HunterColor = new(.2f, .5f, 1, .35f);
 
     private bool _hitboxes, _hunterHitboxes;
@@ -55,9 +58,10 @@ public sealed partial class Plugin
         var shapes = new List<(Shape, bool)>();
         var budget = new ScanBudget();
         int active = 0, far = 0, other = 0;
+        // The hunter first: monsters can spend the whole read budget.
+        if (_hunterHitboxes && player is not null) Collect(player.Instance, player.Position, true, shapes, budget, ref active, ref far, ref other);
         foreach (var monster in Monster.GetAllMonsters())
             if (monster.Instance != 0) Collect(monster.Instance, monster.Position, false, shapes, budget, ref active, ref far, ref other);
-        if (_hunterHitboxes && player is not null) Collect(player.Instance, player.Position, true, shapes, budget, ref active, ref far, ref other);
         _shapes = shapes.ToArray();
         _scanMs = watch.Elapsed.TotalMilliseconds;
         _hitboxStats = $"{shapes.Count} shapes, {active} active nodes" +
@@ -91,7 +95,7 @@ public sealed partial class Plugin
                 if (!TryReadBytes(geometry, header)) continue;
                 var geom = (nint)BinaryPrimitives.ReadInt64LittleEndian(header[0x18..]);
                 if (geom == 0 || !TryReadBytes(geom, shape)) continue;
-                if (!ToolRules.TryDecode(BinaryPrimitives.ReadInt32LittleEndian(shape.AsSpan(0x8)), shape.AsSpan(0x10), out var decoded)) { other++; continue; }
+                if (!ToolRules.TryDecode(BinaryPrimitives.ReadInt32LittleEndian(shape.AsSpan(0x8)), shape.AsSpan(ShapeData), out var decoded)) { other++; continue; }
                 if (ToolRules.NearOwner(decoded, owner)) shapes.Add((decoded, hunter)); else far++;
             }
         }

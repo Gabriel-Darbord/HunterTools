@@ -43,6 +43,19 @@ public sealed partial class Plugin
         Say($"{MonsterName(monster)} {verb}: {monster.Health / max * 100:0}% health.");
     }
 
+    // Current and maximum health set to the numbers typed in the F9 menu.
+    private void SetTargetHealthNumbers(Player player, float now, float max)
+    {
+        if (TargetMonster(player) is not { } monster) { Say("No monster here."); return; }
+        if (!ToolRules.ValidHealthNumbers(now, max)) { Say($"Health numbers refused: current 1 to maximum, maximum 1 to {ToolRules.MaxHealthNumber:0}."); return; }
+        if (!(monster.MaxHealth > 0)) { Say("Monster health unavailable."); return; }
+        _target = monster.Instance;
+        monster.MaxHealth = max;
+        monster.Health = now;
+        _lastMonsterHealth.Clear();   // our own change, not a hit for All damage
+        Say($"{MonsterName(monster)}: {now:0} / {max:0} health.");
+    }
+
     private void KillTarget(Player player)
     {
         if (TargetMonster(player) is not { } monster) { Say("No monster to kill."); return; }

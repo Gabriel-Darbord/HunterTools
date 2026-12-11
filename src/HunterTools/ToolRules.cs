@@ -92,6 +92,10 @@ public static class ToolRules
     public static float Halve(float health) => float.IsFinite(health) && health > 1 ? MathF.Max(1, health / 2) : health;
 
     // Menu slider: a percentage of max health, at least 1.
+    public const float MaxHealthNumber = 10_000_000;
+    public static bool ValidHealthNumbers(float now, float max) =>
+        float.IsFinite(now) && float.IsFinite(max) && max >= 1 && max <= MaxHealthNumber && now >= 1 && now <= max;
+
     public static float HealthAt(float max, float percent) =>
         float.IsFinite(max) && max > 0 && float.IsFinite(percent) ? MathF.Max(1, max * Math.Clamp(percent, 0, 100) / 100) : float.NaN;
 

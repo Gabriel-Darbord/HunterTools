@@ -10,10 +10,11 @@ namespace HunterTools;
 // requests, and OnUpdate carries them out on the game thread under the lock.
 public sealed partial class Plugin
 {
-    private sealed record MenuState(string Target, float HealthPercent, bool Frozen, Vector3? Position);
+    private sealed record MenuState(string Target, float HealthPercent, bool Frozen, Vector3? Position, float Health = float.NaN, float MaxHealth = float.NaN);
     private volatile MenuState _menu = new("", float.NaN, false, null);
     private readonly ConcurrentQueue<Action<Player>> _requests = new();
-    private float _healthPercent = 50;
+    private float _healthPercent = 50, _healthNow, _healthMax;
+    private string _healthNumbersFor = "";
     private volatile string? _clipboard;
     private string _positionName = "";
 
@@ -28,7 +29,7 @@ public sealed partial class Plugin
         var target = player is null ? null : TargetMonster(player);
         float health = target is null ? float.NaN : SafeHealth(target), max = target?.MaxHealth ?? float.NaN;
         _menu = new MenuState(target is null ? "" : MonsterName(target), max > 0 ? health / max * 100 : float.NaN,
-            target is not null && _frozen.ContainsKey(target.Instance), player is null ? null : CopyPosition(player));
+            target is not null && _frozen.ContainsKey(target.Instance), player is null ? null : CopyPosition(player), health, max);
     }
 
     // In freecam the copied position is the camera's, the place Ctrl+T moves the hunter to.
@@ -134,6 +135,21 @@ public sealed partial class Plugin
                 ImGui.SameLine();
                 var percent = _healthPercent;
                 if (ImGui.Button("Set health")) _requests.Enqueue(player => SetTargetHealth(player, (_, max) => ToolRules.HealthAt(max, percent), "set"));
+                // Exact numbers (0.17.0): current and maximum health of the target, filled in from it when the target changes.
+                if (_healthNumbersFor != menu.Target && float.IsFinite(menu.Health) && float.IsFinite(menu.MaxHealth))
+                    (_healthNumbersFor, _healthNow, _healthMax) = (menu.Target, MathF.Round(menu.Health), MathF.Round(menu.MaxHealth));
+                ImGui.SetNextItemWidth(105);
+                ImGui.InputFloat("##health-now", ref _healthNow, 0, 0, "%.0f");
+                ImGui.SameLine();
+                ImGui.TextColored(Dim, "/");
+                ImGui.SameLine();
+                ImGui.SetNextItemWidth(105);
+                ImGui.InputFloat("##health-max", ref _healthMax, 0, 0, "%.0f");
+                ImGui.SameLine();
+                var (now, top) = (_healthNow, _healthMax);
+                if (ImGui.Button("Set numbers")) _requests.Enqueue(player => SetTargetHealthNumbers(player, now, top));
+                ImGui.SameLine();
+                if (ImGui.SmallButton("Read")) _healthNumbersFor = "";
                 if (ImGui.Button(menu.Frozen ? "Unfreeze" : "Freeze")) _requests.Enqueue(ToggleFreeze);
                 ImGui.SameLine();
                 if (ImGui.Button("Kill")) _requests.Enqueue(KillTarget);
