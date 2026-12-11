@@ -167,7 +167,19 @@ public sealed partial class Plugin
                 ImGui.TextColored(Dim, "Inflict");
                 foreach (var kind in Enum.GetValues<MonsterAilment>()) { ImGui.SameLine(); if (ImGui.SmallButton($"{kind}##monster")) _requests.Enqueue(player => InflictOnTarget(player, kind)); }
             }
+            if (ImGui.Button("Previous")) _requests.Enqueue(PreviousTarget);
+            ImGui.SameLine();
             if (ImGui.Button("Next target")) _requests.Enqueue(NextTarget);
+            ImGui.SameLine();
+            if (ImGui.Button("Nearest")) _requests.Enqueue(SelectNearest);
+            ImGui.SameLine();
+            if (ImGui.Button("Game target")) _requests.Enqueue(SelectGameTarget);
+            if (menu.Target.Length > 0)
+            {
+                if (ImGui.Button("Turn me toward it")) _requests.Enqueue(TurnHunterToTarget);
+                ImGui.SameLine();
+                if (ImGui.Button("Turn it toward me")) _requests.Enqueue(TurnTargetToHunter);
+            }
             if (ImGui.Button("Freeze / unfreeze all")) _requests.Enqueue(ToggleFreezeAll);
             ImGui.SameLine();
             if (ImGui.Button("Kill all")) _requests.Enqueue(KillAll);

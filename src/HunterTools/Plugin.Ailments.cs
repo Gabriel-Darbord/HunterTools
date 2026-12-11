@@ -19,14 +19,14 @@ namespace HunterTools;
 //
 // Inflicting: the ailment is marked active with its full duration and the
 // monster is sent to its own reaction (DAMAGE_PARALYSE / _PARALYZE, DAMAGE_SLEEP,
-// DAMAGE_STUN, found by name) with SharpPluginLoader's Monster.ForceAction.
+// DAMAGE_STUN, DAMAGE_FLASH or DAMAGE_FLASH_FLY_G for Flash (blinded), found by name) with SharpPluginLoader's Monster.ForceAction.
 // Poison: active with full duration only. Tired: stamina set to 0. The buildup,
 // threshold and count are left alone (no tolerance gained). One and five seconds
 // later the monster's action and the ailment's time left are logged, to see how
 // the game took it.
 //
-// Hunter: the hunter is sent to Common::DAMAGE_PARALYSE_L, DAMAGE_SLEEP_DOWN or
-// DAMAGE_STUN (names from the hunter's action list) with ActionController.DoAction.
+// Hunter: the hunter is sent to Common::DAMAGE_PARALYSE_L, DAMAGE_SLEEP_DOWN,
+// DAMAGE_STUN or DAMAGE_FLASH_STUN (blinded) (names from the hunter's action list) with ActionController.DoAction.
 //
 // Monster perks: infinite stamina keeps every monster's stamina at its maximum;
 // no knockback replaces the flinches, topples and knock-downs
@@ -41,8 +41,8 @@ public sealed partial class Plugin
     private readonly List<(nint Monster, string What, int Ailment, long At, int Step)> _ailmentChecks = new();
     private int _monsterReactionLogs;
 
-    public enum MonsterAilment { Paralysis = 2, Sleep = 3, Stun = 7, Poison = 1, Tired = 6 }
-    public enum HunterAilment { Paralysis, Sleep, Stun }
+    public enum MonsterAilment { Paralysis = 2, Sleep = 3, Stun = 7, Flash = 9, Poison = 1, Tired = 6 }
+    public enum HunterAilment { Paralysis, Sleep, Stun, Flash }
 
     private static bool TryAilment(nint monster, int id, out nint data)
     {
@@ -109,6 +109,7 @@ public sealed partial class Plugin
             MonsterAilment.Paralysis => MonsterActionId(monster, "ACTION::DAMAGE_PARALYSE", "ACTION::DAMAGE_PARALYZE"),
             MonsterAilment.Sleep => MonsterActionId(monster, "ACTION::DAMAGE_SLEEP", "ACTION::SLEEP"),
             MonsterAilment.Stun => MonsterActionId(monster, "ACTION::DAMAGE_STUN"),
+            MonsterAilment.Flash => MonsterActionId(monster, "ACTION::DAMAGE_FLASH", "ACTION::DAMAGE_FLASH_FLY_G"),
             _ => -1,
         };
         if (action >= 0) monster.ForceAction(action);
@@ -123,6 +124,7 @@ public sealed partial class Plugin
         {
             HunterAilment.Paralysis => "Common::DAMAGE_PARALYSE_L",
             HunterAilment.Sleep => "Common::DAMAGE_SLEEP_DOWN",
+            HunterAilment.Flash => "Common::DAMAGE_FLASH_STUN",
             _ => "Common::DAMAGE_STUN",
         };
         var list = player.ActionController.GetActionList(1);
