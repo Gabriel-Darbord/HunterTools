@@ -97,6 +97,8 @@ Require(ToolRules.ScaleBlend(10, 2) == 5 && ToolRules.ScaleBlend(10, .5f) == 20 
 Require(ToolRules.PlausibleClip(3, 6) && ToolRules.PlausibleClip(0, 0) && !ToolRules.PlausibleClip(7, 6) && !ToolRules.PlausibleClip(-1, 6) && !ToolRules.PlausibleClip(0, 500), "Bowgun clip");
 Require(ToolRules.NoKnockback(7) == 39 && ToolRules.NoKnockback(0) == 39 && ToolRules.NoKnockback(5) == 39 && ToolRules.NoKnockback(1) == 1 &&
     ToolRules.NoKnockback(48) == 48 && ToolRules.NoKnockback(39) == 39 && ToolRules.NoKnockback(18) == 39, "No knockback");
+Require(ToolRules.SkipsFireSpeed("WP_12::AIM_WALK") && ToolRules.SkipsFireSpeed("WP_12::SHOOT_SIT_AIM") && !ToolRules.SkipsFireSpeed("WP_12::AIM_IDLE") && !ToolRules.SkipsFireSpeed("WP_12::SHOOT_RAPID_MIDDLE") && !ToolRules.SkipsFireSpeed(null) && ToolRules.MaxFireSpeed == 50, "Fire speed spares movement and Wyvernsnipe");
+Require(ToolRules.CancelsReaction("Common::DAMAGE_SMASH_SUPER") && ToolRules.CancelsReaction("Common::DAMAGE_S_FRONT") && ToolRules.CancelsReaction("Common::DAMAGE_WIND_HIGH") && ToolRules.CancelsReaction("Common::DOWN_FACEUP_IDLE") && !ToolRules.CancelsReaction("Common::DAMAGE_CATCH") && !ToolRules.CancelsReaction("Common::DAMAGE_PARALYSE_S") && !ToolRules.CancelsReaction("Common::DAMAGE_S_IN_PARALYSE") && !ToolRules.CancelsReaction("Common::DAMAGE_STUN") && !ToolRules.CancelsReaction("WP_12::DAMAGE_GUARD_S") && !ToolRules.CancelsReaction("Common::IDLE") && !ToolRules.CancelsReaction(null), "No knockback reactions");
 Require(ToolRules.KeepsNormalSpeed("SLINGER_MUSHI_AMI_MODE_LOOP") && !ToolRules.KeepsNormalSpeed("WALK") && !ToolRules.KeepsNormalSpeed(null), "Net at normal speed");
 var shotBase = new ToolRules.BowgunShot(3, 5, 2, 0, float.NaN, float.NaN);
 Require(ToolRules.ShotFired(shotBase, shotBase with { Loaded = 4 }) && !ToolRules.ShotFired(shotBase, shotBase with { Loaded = 6 }) &&
@@ -108,7 +110,7 @@ Require(ToolRules.ShotFired(shotBase, shotBase with { Loaded = 4 }) && !ToolRule
     ToolRules.HeartFiring(shotBase with { Kind = 1, Heart = 50 }, shotBase with { Kind = 1, Heart = 49 }) &&
     !ToolRules.HeartFiring(shotBase with { Kind = 1, Heart = 49 }, shotBase with { Kind = 1, Heart = 50 }), "Auto fire shots");
 Require(ToolRules.PressTimeout(1) == 200 && ToolRules.PressTimeout(20) == 10 && ToolRules.PressTimeout(1000) == 1 && ToolRules.PressTimeout(float.NaN) == 200, "Auto fire timeout");
-Require(ToolRules.FireSpeed(1.01f) == 1 && ToolRules.FireSpeed(.5f) == 1 && ToolRules.FireSpeed(50) == 20 && ToolRules.FireSpeed(float.NaN) == 1 && ToolRules.FireSpeed(3) == 3, "Fire speed");
+Require(ToolRules.FireSpeed(1.01f) == 1 && ToolRules.FireSpeed(.5f) == 1 && ToolRules.FireSpeed(80) == 50 && ToolRules.FireSpeed(float.NaN) == 1 && ToolRules.FireSpeed(3) == 3, "Fire speed");
 Require(ToolRules.FlightSpeed(100) == 20 && ToolRules.FlightSpeed(0) == .25f && ToolRules.FlightSpeed(float.NaN) == 1 && ToolRules.FlightSpeed(4) == 4, "Flight speed");
 Require(ToolRules.PlausibleSpeed(1) && !ToolRules.PlausibleSpeed(0) && !ToolRules.PlausibleSpeed(float.NaN) && !ToolRules.PlausibleSpeed(50), "Speed sanity");
 Require(ToolRules.PlausibleVital(150) && !ToolRules.PlausibleVital(0) && !ToolRules.PlausibleVital(1e9f) && !ToolRules.PlausibleVital(float.NaN), "Vital sanity");

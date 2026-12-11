@@ -39,8 +39,8 @@ public sealed partial class Plugin
     private volatile float _hunterSpeed = 1;
     // Hunter speed x fire speed while firing a bowgun (Plugin.AutoFire).
     // 0.15.0: x1 during the actions ToolRules.KeepsNormalSpeed names (the capture net).
-    private float EffectiveHunterSpeed => _normalAction ? 1 : Math.Min(ToolRules.MaxSpeed * ToolRules.MaxFireSpeed, _hunterSpeed * (_firing ? _fireSpeed : 1));
-    private volatile bool _normalAction;
+    private float EffectiveHunterSpeed => _normalAction ? 1 : Math.Min(ToolRules.MaxSpeed * ToolRules.MaxFireSpeed, _hunterSpeed * (_firing && !_skipFireSpeed ? _fireSpeed : 1));
+    private volatile bool _normalAction, _skipFireSpeed;
     private readonly Dictionary<(int, int), string?> _actionNames = new();
     private nint _speedPlayer;            // local hunter, set on the game thread
     private readonly HashSet<(int, int)> _seenActions = [];
@@ -68,22 +68,28 @@ public sealed partial class Plugin
             {
                 var current = player.ActionController.CurrentAction;
                 (set, id) = (current.ActionSet, current.ActionId);
-                if (!_actionNames.TryGetValue((set, id), out name))
-                {
-                    if (set is >= 0 and <= 3)
-                    {
-                        var actions = player.ActionController.GetActionList(set);
-                        name = actions.Actions != 0 && actions.Count <= 4096 && id >= 0 && id < actions.Count ? actions[id]?.Name : null;
-                    }
-                    if (_actionNames.Count < 2000) _actionNames[(set, id)] = name;
-                }
+                name = ActionName(player, set, id);
             }
             catch (Exception error) { if (_seenActions.Add((-1, -1))) Log.Error($"[HunterTools] action name not read: {error.Message}"); }
         }
         _normalAction = ToolRules.KeepsNormalSpeed(name);
+        _skipFireSpeed = ToolRules.SkipsFireSpeed(name);
         ApplyHunterSpeed(player);
         if (player is null || !changed || set is < 0 or > 3 || _seenActions.Count >= 400 || !_seenActions.Add((set, id))) return;
-        Log.Info($"[HunterTools] hunter action at x{_hunterSpeed:0.##}{(_firing && _fireSpeed != 1 ? $", firing x{_fireSpeed:0.##}" : "")}{(_normalAction ? " (kept at x1)" : "")}: set {set} id {id} {name ?? "?"}");
+        Log.Info($"[HunterTools] hunter action at x{_hunterSpeed:0.##}{(_firing && _fireSpeed != 1 ? $", firing x{_fireSpeed:0.##}" : "")}{(_normalAction ? " (kept at x1)" : _firing && _fireSpeed != 1 && _skipFireSpeed ? " (fire speed off)" : "")}: set {set} id {id} {name ?? "?"}");
+    }
+
+    // Game thread: the name of one of the hunter's actions ("Common::IDLE"), cached.
+    private string? ActionName(Player player, int set, int id)
+    {
+        if (_actionNames.TryGetValue((set, id), out var name)) return name;
+        if (set is >= 0 and <= 3)
+        {
+            var actions = player.ActionController.GetActionList(set);
+            name = actions.Actions != 0 && actions.Count <= 4096 && id >= 0 && id < actions.Count ? actions[id]?.Name : null;
+        }
+        if (_actionNames.Count < 2000) _actionNames[(set, id)] = name;
+        return name;
     }
 
     // 0.16.0: the game's own per-frame speed request. In the hunter's update

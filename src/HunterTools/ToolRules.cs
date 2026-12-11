@@ -113,7 +113,11 @@ public static class ToolRules
     // Bowgun clip entry: clip size 0 to 99, loaded rounds within it.
     public static bool PlausibleClip(int loaded, int clip) => clip is >= 0 and <= 99 && loaded >= 0 && loaded <= clip;
     // Bowgun fire speed: hunter speed factor while firing, 1 (off) to 20.
-    public const float MaxFireSpeed = 20;
+    // 0.17.0: up to x50. The game fires one shot per click and a click needs a
+    // frame pressed and a frame released, so at 60 frames a second about 30
+    // shots a second is the most auto fire can reach (x23 for a 0.78 s shot);
+    // higher values change nothing but cost nothing.
+    public const float MaxFireSpeed = 50;
     public static float FireSpeed(float value) => !float.IsFinite(value) || value < 1.02f ? 1 : Math.Min(value, MaxFireSpeed);
 
     // No knockback (0.15.0): a monster hit's knockback type (AttackParam+0xA0,
@@ -127,6 +131,29 @@ public static class ToolRules
     // Actions hunter speed leaves at normal speed (0.15.0): aiming and shooting
     // the capture net (Common::SLINGER_MUSHI_AMI_*) hung the game above x1.
     public static bool KeepsNormalSpeed(string? action) => action is not null && action.Contains("MUSHI_AMI", StringComparison.Ordinal);
+
+    // No knockback (0.17.0): hit reactions of the hunter replaced by idle when the
+    // game starts them (names from the running game, notes/hunter-actions-hbg.txt
+    // in the workspace): flinches, knock-downs, launches, wind, tremor, roar and
+    // mud reactions, slams into walls or the ground, and the lying poses after
+    // them. Kept: grabs (CATCH), paralysis, sleep, stun, deaths, scripted hits
+    // (EM*_ names), climbing and weapon guard reactions.
+    private static readonly string[] Reactions =
+        ["::DAMAGE_S_", "::DAMAGE_HIP_DOWN", "::DAMAGE_KNEEL_DOWN", "::DAMAGE_SMASH", "::DAMAGE_QUAKE", "::DAMAGE_EAR", "::DAMAGE_WIND",
+         "::DAMAGE_MUD", "::MUD_DAMAGE_S", "::DAMAGE_GROUND_SLAM", "::DAMAGE_WALL_", "::DAMAGE_SLOPE_SLAM", "::DAMAGE_AIR_SLIP",
+         "::DAMAGE_SLIP_FALL", "::DOWN_FACEUP_IDLE", "::DOWN_FACEDOWN_IDLE", "::DOWN_UPPER_"];
+    private static readonly string[] ReactionsKept = ["PARALYSE", "SLEEP", "STUN", "CATCH", "EGG", "GESTURE", "ZOMBIE"];
+    public static bool CancelsReaction(string? action) =>
+        action is not null && action.StartsWith("Common::", StringComparison.Ordinal)
+        && Reactions.Any(r => action.Contains(r, StringComparison.Ordinal))
+        && !ReactionsKept.Any(k => action.Contains(k, StringComparison.Ordinal));
+
+    // 0.17.0: fire speed (not hunter speed) leaves these actions at the hunter
+    // speed: moving while aiming (walk, turn, dodge, jump...), so firing no longer
+    // speeds up the legs, and Wyvernsnipe (SIT_AIM), which misbehaved sped up.
+    private static readonly string[] FireSpeedSkips =
+        ["WALK", "DASH", "RUN", "TURN", "DODGE", "STEP", "SLIDING", "JUMP", "FALL", "LAND", "UKEMI", "CLIMB", "SIT_AIM"];
+    public static bool SkipsFireSpeed(string? action) => action is not null && FireSpeedSkips.Any(k => action.Contains(k, StringComparison.Ordinal));
 
     // Auto fire: a press with no shot seen is released after 200 ms of game
     // time, so at x20 after 10 ms (the release itself lasts one mouse update).
