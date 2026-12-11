@@ -182,7 +182,8 @@ public sealed partial class Plugin
             ImGui.TextColored(Dim, "Your hits");
             float dealtAll = _dealtAll;
             if (FactorSlider("All damage##out", ref dealtAll)) _dealtAll = ToolRules.DamageFactor(MathF.Abs(dealtAll - 1) < .02f ? 1 : dealtAll);
-            if (_dealtAll < .1f) ImGui.TextColored(Accent, _dealtAll == 0 ? "x0: monsters take no damage at all." : "Monsters take almost no damage.");
+            if (_dealtAll < .1f) ImGui.TextColored(Accent, _dealtAll == 0 ? "x0: monsters lose no health at all." : "Monsters lose almost no health.");
+            if (_dealtAll != 1) ImGui.TextColored(Faint, "Changes the health lost, not the damage numbers shown.");
             DamageSlider(false, Stat.Raw, "Raw##out");
             DamageSlider(false, Stat.Element, "Element##out");
             DamageSlider(false, Stat.Status, "Status buildup##out");

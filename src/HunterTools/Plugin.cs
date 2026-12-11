@@ -126,10 +126,15 @@ public sealed partial class Plugin : IPlugin
             float dealt = _dealtAll, taken = _takenAll;
             nint playerHealth = 0;
             nint[] monsterHealth = [];
-            if (taken != 1 && player is not null) TryReadPointer(player.Instance + 0x7630, out playerHealth);
-            _guard.Scale(playerHealth, monsterHealth, 1, taken);
+            if (dealt != 1 || taken != 1)
+            {
+                if (taken != 1 && player is not null) TryReadPointer(player.Instance + 0x7630, out playerHealth);
+                if (dealt != 1)
+                    monsterHealth = Monster.GetAllMonsters().Select(m => m.Instance != 0 && TryReadPointer(m.Instance + 0x7670, out var h) ? h : 0).Where(h => h != 0).ToArray();
+            }
+            _guard.Scale(playerHealth, monsterHealth, dealt, taken);
         }
-        ScaleMonsterDamage(_dealtAll);
+        LogDealt(_dealtAll);
 
         if (godKey)
         {
@@ -304,44 +309,18 @@ public sealed partial class Plugin : IPlugin
         try { return ToolRules.RepairAnsiUtf8(monster.Name, (int)GetACP()); } catch { return monster.Type.ToString(); }
     }
 
-    // All damage (0.17.0): the health routines HealthGuard hooks carry your
-    // hunter's damage but not the monsters' (the user saw no change with the
-    // 0.13.0 hook), so each frame every monster's health (component at
-    // monster+0x7670, current +0x64, maximum +0x60, SharpPluginLoader's layout)
-    // is compared with the last frame and a drop is multiplied: new health =
-    // before - drop x factor, within 0 and the maximum. A hit that already
-    // took the monster to 0 is left alone (never revived). HunterTools' own
-    // health changes clear the memory first. Solo or host: a guest's writes are
-    // overwritten by the host.
-    private readonly Dictionary<nint, float> _lastMonsterHealth = new();
-
+    // All damage: the factor goes to HealthGuard, which scales the health the
+    // monsters lose (0.13.0). Confirmed in game on 2026-12-11: at x0 no monster
+    // lost health. The damage numbers shown on hits are not changed (they come
+    // from the hit itself), which made it look as if nothing happened. Each
+    // change is logged once the mouse is released.
     private float _loggedDealt = 1;
 
-    private void ScaleMonsterDamage(float factor)
+    private void LogDealt(float factor)
     {
-        if (factor != _loggedDealt && !Down(VkLeftButton))
-        {
-            _loggedDealt = factor;
-            Log.Info($"[HunterTools] All damage x{factor:0.###}{(factor == 0 ? ": monsters take no damage" : "")}.");
-        }
-        if (factor == 1) { _lastMonsterHealth.Clear(); return; }
-        var seen = new HashSet<nint>();
-        foreach (var monster in Monster.GetAllMonsters())
-        {
-            if (monster.Instance == 0 || !TryReadPointer(monster.Instance + 0x7670, out var component) || component == 0) continue;
-            Span<byte> bytes = stackalloc byte[8];
-            if (!TryReadBytes(component + 0x60, bytes)) continue;
-            float max = BitConverter.ToSingle(bytes), now = BitConverter.ToSingle(bytes[4..]);
-            seen.Add(component);
-            if (!float.IsFinite(now) || !float.IsFinite(max) || max <= 0 || now > max * 1.01f) { _lastMonsterHealth.Remove(component); continue; }
-            if (_lastMonsterHealth.TryGetValue(component, out var before) && now < before && now > 0)
-            {
-                now = ToolRules.ScaledHealth(before, now, max, factor);
-                MemoryUtil.GetRef<float>(component + 0x64) = now;
-            }
-            _lastMonsterHealth[component] = now;
-        }
-        foreach (var gone in _lastMonsterHealth.Keys.Where(k => !seen.Contains(k)).ToArray()) _lastMonsterHealth.Remove(gone);
+        if (factor == _loggedDealt || Down(VkLeftButton)) return;
+        _loggedDealt = factor;
+        Log.Info($"[HunterTools] All damage x{factor:0.###}{(factor == 0 ? ": monsters lose no health" : "")}.");
     }
 
     private static float SafeHealth(Monster monster)

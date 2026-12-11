@@ -276,13 +276,6 @@ public static class ToolRules
     // Damage tweaks: factor 0 (no damage) to 100, anything else back to 1.
     public const float MaxDamageFactor = 100;
     public static float DamageFactor(float factor) => float.IsFinite(factor) ? Math.Clamp(factor, 0, MaxDamageFactor) : 1;
-    // All damage on monsters: health after a drop from before to now, the drop multiplied.
-    public static float ScaledHealth(float before, float now, float max, float factor)
-    {
-        float scaled = before - ScaleDamage(before - now, factor);
-        return float.IsFinite(scaled) ? Math.Clamp(scaled, 0, max) : now;
-    }
-
     public static float ScaleDamage(float original, float factor)
     {
         if (!float.IsFinite(original)) return original;
