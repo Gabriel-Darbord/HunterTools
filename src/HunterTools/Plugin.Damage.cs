@@ -126,8 +126,8 @@ public sealed partial class Plugin
         foreach (var (component, incoming) in DamageSources(player))
             foreach (var collision in Collisions(component))
                 Scan(collision.AttackParam, incoming, false);
-        foreach (var (resource, incoming) in ShellAttacks()) Scan(resource, incoming, true);
-        if (dirty && DamageChanged) Log.Info($"[HunterTools] Damage scan: {yours} of your hits, {theirs} monster hits adjusted, {shells} of them shots and projectiles (attack data of your hunter, your weapon, {Monster.GetAllMonsters().Count()} monsters and {_shellAttacks.Count} loaded attack files).");
+        foreach (var (resource, incoming) in ShellAttacks(player)) Scan(resource, incoming, true);
+        if (dirty && DamageChanged) Log.Info($"[HunterTools] Damage scan: {yours} of your hits, {theirs} monster hits adjusted, {shells} of them shots and projectiles (attack data of your hunter, your weapon, {Monster.GetAllMonsters().Count()} monsters, and {_shellAttackFiles} shell attack files).");
         // Params no longer reachable: forget them (their resource may be gone).
         foreach (var gone in _params.Keys.Where(k => !seen.Contains(k)).ToArray()) _params.Remove(gone);
         _damageStatus = DamageChanged ? $"{yours} of your hits, {theirs} monster hits adjusted" : "";
