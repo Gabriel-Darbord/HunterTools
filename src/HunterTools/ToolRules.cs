@@ -121,10 +121,11 @@ public static class ToolRules
     // frame released, so at 60 frames a second about 30 shots a second is the
     // most auto fire can reach (x23 for a 0.78 s shot). 0.17.0 tried x50: the
     // user saw the casings fly out but no bullet and no damage (the frame that
-    // spawns the bullet is skipped), while x20 fired fine. So x20 is the top,
-    // and while firing the hunter's whole speed (hunter speed x fire speed) is
-    // held at x20 too.
-    public const float MaxFireSpeed = 20;
+    // spawns the bullet is skipped), while x20 fired fine. The slider still goes
+    // to x50, with a warning above SafeFireSpeed and a shots-per-second readout,
+    // to find where each ammo starts losing bullets; while firing the hunter's
+    // whole speed (hunter speed x fire speed) is held at MaxFireSpeed.
+    public const float MaxFireSpeed = 50, SafeFireSpeed = 20;
     public static float FireSpeed(float value) => !float.IsFinite(value) || value < 1.02f ? 1 : Math.Min(value, MaxFireSpeed);
 
     // No knockback (0.15.0): a monster hit's knockback type (AttackParam+0xA0,

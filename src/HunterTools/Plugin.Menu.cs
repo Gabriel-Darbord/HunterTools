@@ -117,6 +117,7 @@ public sealed partial class Plugin
             if (ImGui.Checkbox("Auto fire", ref autoFire)) _requests.Enqueue(_ => ToggleAutoFire());
             float fireSpeed = _fireSpeed;
             if (SpeedSlider("Fire speed##fire-speed", ref fireSpeed, 1, ToolRules.MaxFireSpeed)) _fireSpeed = ToolRules.FireSpeed(fireSpeed);
+            ImGui.TextColored(_shotRate > 0 ? ValueColor : Faint, $"{_shotRate:0} shots/s" + (_fireSpeed > ToolRules.SafeFireSpeed ? $"   above x{ToolRules.SafeFireSpeed:0}: bullets may go missing" : ""));
             float hunterSpeed = _hunterSpeed;
             if (SpeedSlider("Hunter speed (Ctrl+R)##hunter-speed", ref hunterSpeed, ToolRules.MinSpeed, ToolRules.MaxSpeed))
             {

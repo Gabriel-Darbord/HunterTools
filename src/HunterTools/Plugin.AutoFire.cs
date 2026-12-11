@@ -20,6 +20,12 @@ public sealed partial class Plugin
     private ToolRules.BowgunShot _lastShot = ToolRules.BowgunShot.None;
     private bool _shot, _holding;
     private int _shots;
+    // Shots per second (0.17.0): shots seen in the last second, for finding how
+    // far fire speed can go before bullets go missing. Logged every 2 s while firing.
+    private readonly Queue<long> _shotTimes = new();
+    private volatile float _shotRate;
+    private long _rateLogAt;
+    private int _rateLogs;
 
     private void ToggleAutoFire()
     {
@@ -36,6 +42,7 @@ public sealed partial class Plugin
         _shot = ToolRules.ShotFired(_lastShot, now);
         _holding = ToolRules.HeartFiring(_lastShot, now);
         if (_shot) _shots++;
+        UpdateShotRate(player);
         bool bowgun = player?.CurrentWeaponType is WeaponType.LightBowgun or WeaponType.HeavyBowgun;
         bool allowed = bowgun && focused && !_imguiWantsMouse && !_cursor.Held;   // not while < frees the cursor
         _firing = allowed && Down(VkLeftButton) && _fireSpeed != 1;
@@ -43,6 +50,19 @@ public sealed partial class Plugin
         try { _rapid ??= new RapidFire(); }
         catch (Exception error) { _autoFire = false; Say($"Auto fire unavailable: {error.Message}"); Log.Error($"[HunterTools] Auto fire: {error}"); return; }
         _rapid.Frame(allowed, _shot, _holding, EffectiveHunterSpeed);
+    }
+
+    private void UpdateShotRate(Player? player)
+    {
+        long now = System.Diagnostics.Stopwatch.GetTimestamp(), second = System.Diagnostics.Stopwatch.Frequency;
+        if (_shot) _shotTimes.Enqueue(now);
+        while (_shotTimes.Count > 0 && now - _shotTimes.Peek() > second) _shotTimes.Dequeue();
+        _shotRate = _shotTimes.Count;
+        if (!Down(VkLeftButton) || _shotTimes.Count == 0 || now < _rateLogAt || _rateLogs >= 300) return;
+        _rateLogAt = now + 2 * second;
+        _rateLogs++;
+        var ammo = _lastShot.Ammo;
+        Log.Info($"[HunterTools] firing: {_shotRate:0} shots/s, ammo slot {ammo}, fire speed x{_fireSpeed:0.##}, hunter x{EffectiveHunterSpeed:0.##}{(_bottomlessClip ? ", infinite clip" : "")}{(_noRecoil ? ", no recoil" : "")}{(_autoFire ? ", auto fire" : "")}.");
     }
 
     // Game thread, after UpdateAmmo.
