@@ -149,6 +149,22 @@ Require(ToolRules.ValidSavedPosition(new SavedPosition("A", 1, 2, 3)) && !ToolRu
 Require(ToolRules.PlausibleToolTime(0, 180) && ToolRules.PlausibleToolTime(90, 180) && !ToolRules.PlausibleToolTime(200, 180) && !ToolRules.PlausibleToolTime(0, 0) && !ToolRules.PlausibleToolTime(float.NaN, 180), "Mantle time plausibility");
 Require(ToolRules.PlausibleFov(1.2f) && !ToolRules.PlausibleFov(0) && MathF.Abs(ToolRules.ScaleFov(1.2f, 1.5f) - 1.8f) < 1e-4f && ToolRules.ScaleFov(2f, 1.6f) == 2.6f, "Camera field of view");
 Require(ToolRules.DamageFactor(float.NaN) == 1 && ToolRules.DamageFactor(-2) == 0 && ToolRules.DamageFactor(500) == 100 && ToolRules.DamageFactor(100) == 100 && ToolRules.ScaleDamage(40, 2) == 80 && ToolRules.ScaleDamage(40, 0) == 0 && float.IsNaN(ToolRules.ScaleDamage(float.NaN, 2)) && ToolRules.ScaleDamage(3e38f, 10) == 3e38f, "Damage factors");
+
+// Controller menu rules (PadRules.cs).
+var idle = new PadRules.Pad(0, 0, 0, 0, 0);
+var both = PadRules.Merge([new PadRules.Pad(PadRules.A, 10, 200, 1000, 0), new PadRules.Pad(PadRules.B, 90, 0, 0, -30000)]);
+Require(both.Buttons == (PadRules.A | PadRules.B) && both.LeftTrigger == 90 && both.RightTrigger == 200 && both.LY == -30000 && both.LX == 0, "Controllers merged");
+Require(PadRules.Merge([idle, idle]) == idle, "Idle controllers merge to idle");
+Require(PadRules.Held(new PadRules.Pad(0, 0, 0, 0, 20000), 0) == PadRules.StickUp, "Stick up past the threshold");
+Require(PadRules.Held(new PadRules.Pad(0, 0, 0, 0, 14000), 0) == 0 && PadRules.Held(new PadRules.Pad(0, 0, 0, 0, 14000), PadRules.StickUp) == PadRules.StickUp, "Stick hysteresis");
+Require(PadRules.Held(new PadRules.Pad(0, 0, 0, -20000, 0), 0) == PadRules.StickLeft && PadRules.Held(new PadRules.Pad(0, 0, 0, 0, -32768), 0) == PadRules.StickDown, "Stick left and full down");
+Require(PadRules.Held(new PadRules.Pad(0, 31, 30, 0, 0), 0) == PadRules.LT, "Trigger threshold");
+Require(PadRules.Held(new PadRules.Pad(0x0C00 | PadRules.A, 0, 0, 0, 0), 0) == PadRules.A, "Unused XInput bits ignored");
+Require(PadRules.Pressed(PadRules.L3 | PadRules.R3, PadRules.L3, PadRules.L3 | PadRules.R3) && !PadRules.Pressed(PadRules.L3 | PadRules.R3, PadRules.L3 | PadRules.R3, PadRules.L3 | PadRules.R3) && !PadRules.Pressed(PadRules.L3, 0, PadRules.L3 | PadRules.R3), "L3+R3 chord edge");
+Require(PadRules.ChordAction(false, false) == PadRules.Chord.Open && PadRules.ChordAction(true, false) == PadRules.Chord.TakePad && PadRules.ChordAction(true, true) == PadRules.Chord.Close, "Chord actions");
+Require(PadRules.BackCloses(false, false) && !PadRules.BackCloses(true, false) && !PadRules.BackCloses(false, true), "B closes only with nothing to back out of");
+Require(PadRules.GameButtons(PadRules.A | PadRules.B, true, 0) == 0 && PadRules.GameButtons(PadRules.A | PadRules.B, false, PadRules.B) == PadRules.A, "Game buttons blocked and latched");
+Require(PadRules.Unlatch(PadRules.B | PadRules.LT, PadRules.LT) == PadRules.LT, "Released buttons unlatched");
 if (failures > 0) { Console.WriteLine($"{failures} check(s) failed."); return 1; }
-Console.WriteLine("PASS: flight directions, bounded turning, motor speeds and guards, teleport placement, freecam look, wheel speed and movement, hitbox decoding, health, speed, stamina and position rules, window opacity and settings, accented monster names, saved positions, mantle times, camera field of view, damage factors.");
+Console.WriteLine("PASS: flight directions, bounded turning, motor speeds and guards, teleport placement, freecam look, wheel speed and movement, hitbox decoding, health, speed, stamina and position rules, window opacity and settings, accented monster names, saved positions, mantle times, camera field of view, damage factors, controller menu rules.");
 return 0;

@@ -33,6 +33,7 @@ friends who know.
 | **Ctrl+Shift+J** / **Ctrl+Shift+End** | Freeze/unfreeze all monsters / kill all monsters |
 | **Ctrl+O** / **Ctrl+Shift+O** | Monster weapons (experimental): the target monster fires one shell of the weapon you hold / auto-fire on/off |
 | **Hold <** | Free mouse cursor, to click any mod window without the F9 menu (same key in BeTheMonster and MonsterSpawner) |
+| **L3+R3** (controller) | Open/close the F9 menu with the controller alone: D-pad or left stick moves, A selects, B goes back (and closes), Y resets a slider, LB/RB fine/fast slider steps, LT/RT page, View+D-pad other windows; the game ignores the controller meanwhile (same in BeTheMonster and MonsterSpawner, [docs/CONTROLLER-MENU.md](docs/CONTROLLER-MENU.md)) |
 | **Ctrl+U** | Bullet time on/off: every monster at x0.25, your hunter at normal speed |
 | **Ctrl+M** / **Ctrl+Shift+M** | All monsters one step slower / faster: x0.1, x0.25, x0.5, normal, x1.5, x2, x3, x5, x10, x20, x50; any value from the F9 slider |
 | **Ctrl+B** | Hitboxes on/off: active collision shapes of monsters (red); your hunter's (blue) from the F9 menu |
@@ -144,6 +145,8 @@ projects used for reading; see `references.lock.json`.
 0.13.1, 2026-12-06: auto fire holds each press until a shot is seen (0.11.1-0.13.0 kept you from firing at all). Not tried in game: hold the left button with normal, rapid and spread ammo, with and without infinite ammo; the status row should count shots.
 
 0.13.0, 2026-12-06: All damage and All damage taken (final health lost, any hit) after x100 raw changed nothing in a joined session. Not tried in game: solo first, then as a guest.
+
+0.20.0, 2026-12-18: controller menu (the user plays streamed to the phone with a controller): L3+R3 opens and closes the F9 menu, which is then driven by the controller alone while the game gets a neutral controller; Y resets the highlighted slider. Own copy in `GamepadMenu.cs` and `PadRules.cs`, same in BeTheMonster and MonsterSpawner. Controls, how it works and a 13-step test: [docs/CONTROLLER-MENU.md](docs/CONTROLLER-MENU.md). Not tried in game.
 
 0.19.0, 2026-12-11: scenarios, for staged fights and showcase videos (the user's idea; record only, no step editor, by the user's choice).
 - F9 Scenario section, Ctrl+Shift+Y record/stop, Ctrl+Y play/stop, status row. Recording notes each mod action you trigger (keys or F9) with the time since the previous one: target choice (by species, "target Diablos": the nearest one alive on replay), teleport to target, turn me / turn monster, inflict, health percent and numbers, freeze, freeze all, kill, kill all, bullet time, monster and hunter speed (a dragged slider keeps its last value), godmode, stamina, no knockback, monster perks, monster hits give me, freecam on/off. With "Record my position", a place step (position and facing) is added before an action when the hunter moved more than 1.5 m or turned more than 15 degrees; "Replay positions" teleports and turns the hunter there. Toggles are recorded as their resulting state (on/off), so a replay ends the same whatever the starting state.

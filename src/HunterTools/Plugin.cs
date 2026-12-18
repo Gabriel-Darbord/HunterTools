@@ -29,6 +29,7 @@ public sealed partial class Plugin : IPlugin
 
     private readonly FlightMotor _flight = new();
     private readonly FreeCursor _cursor = new();
+    private readonly GamepadMenu _pad = new(Title);
     private volatile float _flightSpeed = 1;
     private nint _heldPlayer;        // hunter whose update we paused (freecam)
     private nint _flyingPlayer;      // hunter being flown
@@ -66,6 +67,7 @@ public sealed partial class Plugin : IPlugin
             try { ReturnShells(); } catch (Exception error) { Log.Error($"[HunterTools] Monster weapon lists not returned: {error.Message}"); }
             _shapes = [];
             _guard?.Dispose(); _guard = null;
+            _pad.Dispose();
         }
     }
 

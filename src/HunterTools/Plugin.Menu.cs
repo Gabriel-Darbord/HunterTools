@@ -82,6 +82,7 @@ public sealed partial class Plugin
         ImGui.PushStyleColor(ImGuiCol.HeaderHovered, new Vector4(.34f, .21f, .09f, 1));
         ImGui.PushStyleColor(ImGuiCol.HeaderActive, new Vector4(.44f, .27f, .11f, 1));
 
+        ImGui.TextColored(Faint, _pad.Status);
         ImGui.TextColored(Faint, Slider.Hint);
         ImGui.SameLine();
         if (ResetButton("Reset all##HunterTools")) { _healthPercent = 50; _requests.Enqueue(ResetAll); }
