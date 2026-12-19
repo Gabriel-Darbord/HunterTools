@@ -40,7 +40,7 @@ public sealed partial class Plugin
     {
         var now = ReadShot(player);
         _shot = ToolRules.ShotFired(_lastShot, now);
-        _holding = ToolRules.HeartFiring(_lastShot, now);
+        _holding = ToolRules.HeartFiring(_lastShot, now) || _sniping;
         if (_shot) _shots++;
         UpdateShotRate(player);
         bool bowgun = player?.CurrentWeaponType is WeaponType.LightBowgun or WeaponType.HeavyBowgun;

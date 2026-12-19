@@ -254,6 +254,12 @@ public static class ToolRules
         (now.Mines >= 0 && before.Mines >= 0 && now.Mines < before.Mines) ||
         (now.Kind == 2 && before.Kind == 2 && before.Snipe == 0 && now.Snipe > 0);
 
+    // 0.21.0: Wyvernsnipe repeats while the button is held, kneeling (SIT_AIM_IDLE
+    // between shots). Auto fire's release after each snipe made the hunter stand
+    // up (SIT_AIM_TO_IDLE) and kneel again (SHOOT_SIT_AIM_QUICK), seen live on
+    // 2026-12-19 at x15: auto fire keeps the press during every SIT_AIM action.
+    public static bool Sniping(string? action) => action is not null && action.Contains("SIT_AIM", StringComparison.Ordinal);
+
     // Wyvernheart is fired by holding: while its rounds go down, auto fire keeps the press.
     public static bool HeartFiring(BowgunShot before, BowgunShot now) =>
         now.Kind == 1 && before.Kind == 1 && now.Heart < before.Heart;

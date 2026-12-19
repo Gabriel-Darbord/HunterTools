@@ -44,7 +44,7 @@ public sealed partial class Plugin
     // (0.12 s) with the button held, about 1.6 snipes a second; at fire speed x20
     // the shot went missing, so the snipe factor is set apart to find its own limit.
     private float EffectiveHunterSpeed => _normalAction ? 1 : _firing ? Math.Min(ToolRules.MaxFireSpeed, _hunterSpeed * (_skipFireSpeed ? _snipeSpeed : _fireSpeed)) : _hunterSpeed;
-    private volatile bool _normalAction, _skipFireSpeed;
+    private volatile bool _normalAction, _skipFireSpeed, _sniping;
     private volatile float _snipeSpeed = 1;
     private (int, int) _lastAction = (-1, -1);
     private int _snipeShots;
@@ -70,7 +70,7 @@ public sealed partial class Plugin
         string? name = null;
         int set = -1, id = -1;
         bool changed = _hunterSpeed != 1 || _firing;
-        if (player is not null && changed)
+        if (player is not null && (changed || (_autoFire && _rapid?.Held == true)))
         {
             try
             {
@@ -82,6 +82,7 @@ public sealed partial class Plugin
         }
         _normalAction = ToolRules.KeepsNormalSpeed(name);
         _skipFireSpeed = ToolRules.SkipsFireSpeed(name);
+        _sniping = ToolRules.Sniping(name);
         if ((set, id) != _lastAction && name is not null && (name.EndsWith("::SHOOT_SIT_AIM", StringComparison.Ordinal) || name.EndsWith("::SHOOT_SIT_AIM_QUICK", StringComparison.Ordinal))) _snipeShots++;
         _lastAction = (set, id);
         ApplyHunterSpeed(player);
