@@ -212,6 +212,13 @@ public sealed partial class Plugin
             case "godmode": if (_godmode != on) ToggleGodmode(); return;
             case "stamina": if (_stamina != on) ToggleStamina(); return;
             case "no-knockback": if (_noKnockback != on) ToggleNoKnockback(); return;
+            case "no-affliction": if (_noAffliction != on) ToggleNoAffliction(); return;
+            case "keep-parts-weak": if (_keepPartsWeak != on) ToggleKeepPartsWeak(); return;
+            case "weaken-parts":
+                if (rest == "all") { WeakenParts(player, -1, false); return; }
+                if (rest.Split(' ') is [var kindWord and ("break" or "flinch"), var number] && int.TryParse(number, System.Globalization.CultureInfo.InvariantCulture, out var partNumber) && partNumber >= 1)
+                { WeakenParts(player, partNumber - 1, kindWord == "break"); return; }
+                break;
             case "monster-stamina": if (_monsterStamina != on) ToggleMonsterStamina(); return;
             case "monster-no-knockback": if (_monsterNoKnockback != on) ToggleMonsterNoKnockback(); return;
             case "hits-give":

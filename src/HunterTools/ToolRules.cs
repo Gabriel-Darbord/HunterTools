@@ -190,6 +190,17 @@ public static class ToolRules
         && Reactions.Any(r => action.Contains(r, StringComparison.Ordinal))
         && !ReactionsKept.Any(k => action.Contains(k, StringComparison.Ordinal));
 
+    // No afflictions (0.21.0), second layer: the hunter's ailment reactions
+    // (paralysis, sleep, stun and flash stun, with the falls into them from the
+    // air, the ground or a mount) become idle like the knockback reactions. Names
+    // from notes/hunter-actions-hbg.txt in the workspace. The first layer clears
+    // the ailment buildup of monster hits (Plugin.Damage).
+    private static readonly string[] Afflictions = ["PARALYSE", "SLEEP", "::DAMAGE_STUN", "::DAMAGE_FLASH_STUN", "_TO_STUN"];
+    public static bool CancelsAffliction(string? action) =>
+        action is not null && action.StartsWith("Common::", StringComparison.Ordinal)
+        && Afflictions.Any(a => action.Contains(a, StringComparison.Ordinal))
+        && !action.Contains("CATCH", StringComparison.Ordinal);
+
     // 0.18.1: monster no knockback. Reaction names from the action lists of three
     // large monsters read in the running game (2026-12-11): flinches (DAMAGE_LOW,
     // _HIGH, _HEAD_LOW, _TAIL_BREAK, _PETIT, _SUPER, _COUNTER), topples and

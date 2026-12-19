@@ -16,16 +16,18 @@ public sealed partial class Plugin
 {
     private int _reactionsCancelled, _reactionLogs;
 
+    // No afflictions (0.21.0) uses the same hook for the ailment reactions (ToolRules.CancelsAffliction).
     public void OnPlayerAction(Player player, ref ActionInfo action)
     {
-        if (!_noKnockback) return;
+        if (!_noKnockback && !_noAffliction) return;
         try
         {
             var name = ActionName(player, action.ActionSet, action.ActionId);
-            if (!ToolRules.CancelsReaction(name)) return;
+            bool knock = _noKnockback && ToolRules.CancelsReaction(name), ailment = _noAffliction && ToolRules.CancelsAffliction(name);
+            if (!knock && !ailment) return;
             bool drawn = player.ActionController.CurrentAction.ActionSet == 3 && ActionName(player, 3, 0)?.EndsWith("::IDLE", StringComparison.Ordinal) == true;
             if (!drawn && ActionName(player, 1, 0) != "Common::IDLE") return;
-            if (_reactionLogs++ < 40) Log.Info($"[HunterTools] No knockback: {name} replaced by {(drawn ? "the weapon idle" : "idle")}.");
+            if (_reactionLogs++ < 40) Log.Info($"[HunterTools] {(ailment ? "No afflictions" : "No knockback")}: {name} replaced by {(drawn ? "the weapon idle" : "idle")}.");
             action.ActionSet = drawn ? 3 : 1;
             action.ActionId = 0;
             _reactionsCancelled++;

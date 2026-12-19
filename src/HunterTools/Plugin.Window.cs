@@ -82,6 +82,7 @@ public sealed partial class Plugin
             _guard is null ? new("Godmode", "unavailable", Tone.Alert, "") : Toggle("Godmode", _godmode, "Ctrl+G"),
             Toggle("Stamina", _stamina, "Ctrl+E", "INFINITE"),
             Toggle("Knockback", _noKnockback, "F9", "NONE"),
+            Toggle("Afflictions", _noAffliction, "F9", "NONE"),
             _recording || _playing ? new("Scenario", _scenarioStatus, Tone.Alert, "Ctrl+Y play/stop  +Shift record") : new("Scenario", StepCount() > 0 ? $"{StepCount()} steps" : "none", Tone.Off, "Ctrl+Y play  Ctrl+Shift+Y record"),
             _autoFire ? new("Auto fire", AutoFireState(), Tone.On, "F9") : new("Auto fire", "off", Tone.Off, "F9"),
             _snipeSpeed == 1 ? new("Snipe speed", "normal", Tone.Off, "F9") : new("Snipe speed", $"x{_snipeSpeed:0.##}", Tone.Alert, "F9"),
@@ -106,6 +107,7 @@ public sealed partial class Plugin
             shown is null ? new("Monster", "none", Tone.Off, "")
                 : _frozen.ContainsKey(shown.Instance) ? new("Monster", $"{MonsterName(shown)}, {health:0}%, FROZEN", Tone.Alert, "Ctrl+J freeze  Ctrl+H half  Ctrl+End kill  (+Shift: all)")
                 : new("Monster", $"{MonsterName(shown)}, {health:0}%", Tone.Value, "Ctrl+J freeze  Ctrl+H half  Ctrl+End kill  (+Shift: all)"),
+            _keepPartsWeak ? new("Parts", "kept weak", Tone.Alert, "F9") : new("Parts", "normal", Tone.Off, "F9"),
             new("Speed", _monsterSpeed == 1 ? "normal" : BulletTime ? "BULLET TIME x0.25" : $"x{_monsterSpeed:0.##}", _monsterSpeed == 1 ? Tone.Off : Tone.Alert, "Ctrl+M slower  +Shift faster  Ctrl+U bullet time"),
             _weaponAuto ? new("Weapon", $"auto-fire shell {_weaponShell} every {_weaponInterval:0.#} s", Tone.Alert, "Ctrl+O fire  +Shift auto")
                 : new("Weapon", _weaponShellCount > 0 ? $"shell {_weaponShell} of {_weaponShellCount}" : "no shells", Tone.Off, "Ctrl+O fire  +Shift auto"),

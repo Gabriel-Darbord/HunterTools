@@ -104,6 +104,10 @@ public sealed partial class Plugin
             ImGui.SameLine();
             bool noKnock = _noKnockback;
             if (ImGui.Checkbox("No knockback", ref noKnock)) _requests.Enqueue(_ => ToggleNoKnockback());
+            ImGui.SameLine();
+            bool noAffliction = _noAffliction;
+            if (ImGui.Checkbox("No afflictions", ref noAffliction)) _requests.Enqueue(_ => ToggleNoAffliction());
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Monster hits give no poison, paralysis, sleep, stun, blast, bleeding or effluvia,\nand any paralysis, sleep or stun that starts anyway is cancelled.");
             ImGui.SetNextItemWidth(160);
             int given = Array.IndexOf(HunterAilmentFields, _hunterAilmentField) + 1;
             if (ImGui.Combo("Monster hits give me##hunter-ailment", ref given, HunterAilmentChoices, HunterAilmentChoices.Length)) { var field = given == 0 ? -1 : HunterAilmentFields[given - 1]; _requests.Enqueue(_ => SetHunterAilment(field)); }
@@ -170,6 +174,7 @@ public sealed partial class Plugin
                 if (ImGui.Button("Kill")) _requests.Enqueue(KillTarget);
                 ImGui.TextColored(Dim, "Inflict");
                 foreach (var kind in Enum.GetValues<MonsterAilment>()) { ImGui.SameLine(); if (ImGui.SmallButton($"{kind}##monster")) _requests.Enqueue(player => InflictOnTarget(player, kind)); }
+                PartsMenu();
             }
             if (ImGui.Button("Previous")) _requests.Enqueue(PreviousTarget);
             ImGui.SameLine();

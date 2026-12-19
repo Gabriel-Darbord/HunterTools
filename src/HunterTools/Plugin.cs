@@ -160,6 +160,7 @@ public sealed partial class Plugin : IPlugin
         UpdateMonsters();
         UpdateScenario(player, delta);
         UpdateAilments(player);
+        UpdateParts(player);
         RunRequests(player);
         UpdateDamage(player);
         CollectHitboxes(player);

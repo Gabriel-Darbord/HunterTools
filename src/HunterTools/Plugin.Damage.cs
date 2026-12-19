@@ -32,6 +32,9 @@ public sealed partial class Plugin
     private const int ElementField = 0x38, KnockbackField = 0xA0;
     // No knockback (0.15.0): monster hits do not move or knock down your hunter (ToolRules.NoKnockback).
     private volatile bool _noKnockback;
+    // No afflictions (0.21.0): monster hits carry no ailment buildup (status and stun fields), and
+    // ailment reactions that start anyway become idle (Plugin.Knockback, ToolRules.CancelsAffliction).
+    private volatile bool _noAffliction;
     private enum Stat { Raw, Element, Status, Stun, PartBreak }
 
     private static Stat FieldStat(int offset) => offset switch
@@ -58,7 +61,7 @@ public sealed partial class Plugin
 
     private bool DamageChanged
     {
-        get { for (int i = 0; i < _damageFactors.Length; i++) if (_damageFactors[i] != 1) return true; return _elementOverride >= 0 || _dealtAll != 1 || _takenAll != 1 || _noKnockback || _hunterAilmentField >= 0; }
+        get { for (int i = 0; i < _damageFactors.Length; i++) if (_damageFactors[i] != 1) return true; return _elementOverride >= 0 || _dealtAll != 1 || _takenAll != 1 || _noKnockback || _noAffliction || _hunterAilmentField >= 0; }
     }
 
     private void SetDamageFactor(bool incoming, Stat stat, float factor)
@@ -82,7 +85,7 @@ public sealed partial class Plugin
         foreach (var collision in new CollisionComponent(component).Collisions) yield return collision;
     }
 
-    private static IEnumerable<(nint Component, bool Incoming)> DamageSources(Player? player)
+    private IEnumerable<(nint Component, bool Incoming)> DamageSources(Player? player)
     {
         if (player is not null)
         {
@@ -91,6 +94,7 @@ public sealed partial class Plugin
         }
         foreach (var monster in Monster.GetAllMonsters())
             if (monster.Instance != 0) yield return (MemoryUtil.Read<nint>(monster.Instance + 0x6A8), true);
+        foreach (var small in SmallMonsterCollisions()) yield return (small, true);   // 0.21.0 (Plugin.SmallMonsters)
     }
 
     // Game thread: once a second, or at once after a slider moved.
@@ -128,7 +132,7 @@ public sealed partial class Plugin
             foreach (var collision in Collisions(component))
                 Scan(collision.AttackParam, incoming, false);
         foreach (var (resource, incoming) in ShellAttacks(player)) Scan(resource, incoming, true);
-        if (dirty && DamageChanged) Log.Info($"[HunterTools] Damage scan: {yours} of your hits, {theirs} monster hits adjusted, {shells} of them shots and projectiles (attack data of your hunter, your weapon, {Monster.GetAllMonsters().Count()} monsters, and {_shellAttackFiles} shell attack files).");
+        if (dirty && DamageChanged) Log.Info($"[HunterTools] Damage scan: {yours} of your hits, {theirs} monster hits adjusted, {shells} of them shots and projectiles (attack data of your hunter, your weapon, {Monster.GetAllMonsters().Count()} large and {_smallMonsters} small monsters, and {_shellAttackFiles} shell attack files).");
         // Params no longer reachable: forget them (their resource may be gone).
         foreach (var gone in _params.Keys.Where(k => !seen.Contains(k)).ToArray()) _params.Remove(gone);
         _damageStatus = DamageChanged ? $"{yours} of your hits, {theirs} monster hits adjusted" : "";
@@ -154,6 +158,7 @@ public sealed partial class Plugin
             if (value != state.Written[f]) state.Original[f] = value;   // new, or changed by the game
             float factor = Volatile.Read(ref _damageFactors[(int)FieldStat(DamageFields[f]) + (incoming ? 5 : 0)]);
             float wanted = ToolRules.ScaleDamage(state.Original[f], factor);
+            if (incoming && _noAffliction && FieldStat(DamageFields[f]) is Stat.Status or Stat.Stun) { wanted = 0; factor = 0; }
             if (incoming && DamageFields[f] == _hunterAilmentField) { wanted = MathF.Max(wanted, HunterAilmentBuildup); factor = 0; }   // any value != 1: counts as changed
             value = state.Written[f] = wanted;
             any |= factor != 1;
@@ -183,6 +188,7 @@ public sealed partial class Plugin
     private void SetHunterAilment(int field)
     {
         _hunterAilmentField = field;
+        if (field >= 0 && _noAffliction) { _noAffliction = false; Rec("no-affliction off"); }   // asking for an ailment ends No afflictions
         _damageDirty = true;
         int at = Array.IndexOf(HunterAilmentFields, field);
         Rec("hits-give " + HunterAilmentChoices[at + 1]);
@@ -194,6 +200,7 @@ public sealed partial class Plugin
         var parts = new List<string>();
         if (Array.IndexOf(HunterAilmentFields, _hunterAilmentField) is var given and >= 0) parts.Add($"hits give {HunterAilmentChoices[given + 1]}");
         if (_noKnockback) parts.Add("no knockback");
+        if (_noAffliction) parts.Add("no afflictions");
         if (_dealtAll != 1) parts.Add($"all dealt x{_dealtAll:0.##}");
         if (_takenAll != 1) parts.Add($"all taken x{_takenAll:0.##}");
         string[] names = ["raw", "element", "status", "stun", "breaks"];
@@ -215,9 +222,18 @@ public sealed partial class Plugin
         Rec("no-knockback " + OnOff(_noKnockback));
     }
 
+    private void ToggleNoAffliction()
+    {
+        _noAffliction = !_noAffliction;
+        if (_noAffliction && _hunterAilmentField >= 0) { _hunterAilmentField = -1; Rec("hits-give nothing extra"); }
+        _damageDirty = true;
+        Say(_noAffliction ? "No afflictions: monster hits give no poison, paralysis, sleep, stun, blast, bleeding or effluvia." : "Afflictions normal.");
+        Rec("no-affliction " + OnOff(_noAffliction));
+    }
+
     private void RestoreDamage(Player? player)
     {
-        _noKnockback = false;
+        _noKnockback = _noAffliction = false;
         ResetDamage();
         try { _damageNextScan = 0; UpdateDamage(player); }
         catch (Exception error) { Log.Error($"[HunterTools] Damage values not restored: {error.Message}"); }

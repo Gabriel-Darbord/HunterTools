@@ -14,6 +14,8 @@ public sealed partial class Plugin
         _snipeSpeed = 1;
         _ammoErrors = 0;
         if (_noKnockback) { _noKnockback = false; _damageDirty = true; }
+        if (_noAffliction) { _noAffliction = false; _damageDirty = true; }
+        _keepPartsWeak = false;
         _fireSpeed = 1;
         _flightSpeed = 1;
         SetHunterSpeed(1, false);
