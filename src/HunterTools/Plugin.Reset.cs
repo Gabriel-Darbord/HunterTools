@@ -12,6 +12,8 @@ public sealed partial class Plugin
     {
         _godmode = _stamina = _bottomlessClip = _infiniteAmmo = _autoFire = _noRecoil = _fastReload = false;
         _snipeSpeed = 1;
+        if (Tuning) StopTune("", false);
+        _tuneStatus = "";
         _ammoErrors = 0;
         if (_noKnockback) { _noKnockback = false; _damageDirty = true; }
         if (_noAffliction) { _noAffliction = false; _damageDirty = true; }

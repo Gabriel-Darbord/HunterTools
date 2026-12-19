@@ -260,6 +260,40 @@ public static class ToolRules
     // 2026-12-19 at x15: auto fire keeps the press during every SIT_AIM action.
     public static bool Sniping(string? action) => action is not null && action.Contains("SIT_AIM", StringComparison.Ordinal);
 
+    // 0.21.0 Find best fire speed (Plugin.FireTune): the speeds tried, as the
+    // combined factor the hunter's animations get (hunter speed x fire speed, at
+    // most MaxFireSpeed), turned into fire speeds for the hunter speed set now.
+    // Fire speed 1 is always tried first; speeds the slider cannot reach are left out.
+    public static readonly float[] TuneSpeeds = [1, 1.5f, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50];
+    public static float[] TuneCandidates(float hunterSpeed)
+    {
+        if (!float.IsFinite(hunterSpeed) || hunterSpeed <= 0) hunterSpeed = 1;
+        var list = new List<float> { 1 };
+        foreach (var combined in TuneSpeeds)
+        {
+            float fire = MathF.Round(combined / hunterSpeed, 2);
+            if (fire <= list[^1] || fire > MaxFireSpeed || hunterSpeed * fire > MaxFireSpeed + 0.01f) continue;
+            list.Add(fire);
+        }
+        return list.ToArray();
+    }
+    // The speed to keep: the lowest one within 3% of the most bullets a second
+    // seen (a faster one gains nothing and loses shots sooner). null: none seen.
+    public static int? BestTune(IReadOnlyList<float> rates)
+    {
+        float top = rates.Count == 0 ? 0 : rates.Max();
+        if (!(top > 0)) return null;
+        for (int i = 0; i < rates.Count; i++) if (rates[i] >= top * 0.97f) return i;
+        return null;
+    }
+    // Stop early: the last two speeds tried both gave under 70% of the best so far.
+    public static bool TuneStops(IReadOnlyList<float> rates)
+    {
+        if (rates.Count < 3) return false;
+        float top = rates.Take(rates.Count - 2).Max();
+        return top > 0 && rates[^1] < top * 0.7f && rates[^2] < top * 0.7f;
+    }
+
     // Wyvernheart is fired by holding: while its rounds go down, auto fire keeps the press.
     public static bool HeartFiring(BowgunShot before, BowgunShot now) =>
         now.Kind == 1 && before.Kind == 1 && now.Heart < before.Heart;

@@ -31,20 +31,27 @@ public sealed partial class Plugin
         return name;
     }
 
-    // Collision components of the small monsters alive now (game thread).
-    private IEnumerable<nint> SmallMonsterCollisions()
+    // The game's unit move lines, checked once by type name; 0 when not as expected (game thread).
+    private nint UnitLineArray()
     {
         var system = SingletonManager.GetSingleton("sMhUnit");
-        if (system is null || system.Instance == 0) yield break;
+        if (system is null || system.Instance == 0) return 0;
         nint lines = system.Instance + UnitLinesOffset;
         if (!_unitLinesChecked)
         {
             _unitLinesChecked = true;
             var type = new MtObject(lines).GetDti()?.Name;
             _unitLinesOk = type == "sUnit::MoveLine";
-            if (!_unitLinesOk) Log.Error($"[HunterTools] Small monsters: unit lines not as expected ({type ?? "no type"}), small monsters left alone.");
+            if (!_unitLinesOk) Log.Error($"[HunterTools] Unit lines not as expected ({type ?? "no type"}): small monsters and bullet counting off.");
         }
-        if (!_unitLinesOk) yield break;
+        return _unitLinesOk ? lines : 0;
+    }
+
+    // Collision components of the small monsters alive now (game thread).
+    private IEnumerable<nint> SmallMonsterCollisions()
+    {
+        nint lines = UnitLineArray();
+        if (lines == 0) yield break;
 
         int found = 0;
         for (int line = 0; line < UnitLines; line++)

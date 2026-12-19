@@ -126,10 +126,20 @@ public sealed partial class Plugin
             bool autoFire = _autoFire;
             if (ImGui.Checkbox("Auto fire", ref autoFire)) _requests.Enqueue(_ => ToggleAutoFire());
             float fireSpeed = _fireSpeed;
-            if (SpeedSlider("Fire speed##fire-speed", ref fireSpeed, 1, ToolRules.MaxFireSpeed)) _fireSpeed = ToolRules.FireSpeed(fireSpeed);
+            if (SpeedSlider("Fire speed##fire-speed", ref fireSpeed, 1, ToolRules.MaxFireSpeed)) { _fireSpeed = ToolRules.FireSpeed(fireSpeed); _tuneStatus = ""; }
             float snipeSpeed = _snipeSpeed;
-            if (SpeedSlider("Snipe speed##snipe-speed", ref snipeSpeed, 1, ToolRules.MaxFireSpeed)) _snipeSpeed = ToolRules.FireSpeed(snipeSpeed);
-            ImGui.TextColored(_shotRate > 0 ? ValueColor : Faint, $"{_shotRate:0} shots/s" + (_fireSpeed > ToolRules.SafeFireSpeed ? $"   above x{ToolRules.SafeFireSpeed:0}: bullets may go missing" : ""));
+            if (SpeedSlider("Snipe speed##snipe-speed", ref snipeSpeed, 1, ToolRules.MaxFireSpeed)) { _snipeSpeed = ToolRules.FireSpeed(snipeSpeed); _tuneStatus = ""; }
+            bool tuning = Tuning;
+            if (ImGui.Button(tuning ? "Cancel##tune" : "Find best fire speed")) _requests.Enqueue(_ => StartTune(TuneTarget.Fire));
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Tries fire speeds while you hold fire (auto fire is turned on) and keeps the one that sends the most bullets.\nFor the ammo in the gun and the hunter speed set now: run it again after changing either. Alone: other gunners' bullets count too.");
+            if (!tuning)
+            {
+                ImGui.SameLine();
+                if (ImGui.Button("Find best snipe speed")) _requests.Enqueue(_ => StartTune(TuneTarget.Snipe));
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip("The same for Wyvernsnipe: hold fire in Wyvernsnipe mode.");
+            }
+            if (_tuneStatus is { Length: > 0 } tune) ImGui.TextWrapped(tune);
+            ImGui.TextColored(_shotRate > 0 ? ValueColor : Faint, $"{_shotRate:0} shots/s, {_bulletRate:0} bullets/s seen" + (_fireSpeed > ToolRules.SafeFireSpeed ? $"   above x{ToolRules.SafeFireSpeed:0}: bullets may go missing" : ""));
             float hunterSpeed = _hunterSpeed;
             if (SpeedSlider("Hunter speed (Ctrl+R)##hunter-speed", ref hunterSpeed, ToolRules.MinSpeed, ToolRules.MaxSpeed))
             {
