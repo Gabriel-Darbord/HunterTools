@@ -297,6 +297,15 @@ public static class ToolRules
     // Wyvernheart is fired by holding: while its rounds go down, auto fire keeps the press.
     public static bool HeartFiring(BowgunShot before, BowgunShot now) =>
         now.Kind == 1 && before.Kind == 1 && now.Heart < before.Heart;
+
+    // Wyvernheart in special mode spins up while the button is held and fires
+    // only after that; auto fire's re-presses restarted the spin-up, so it never
+    // fired (seen 2026-12-20: 11 s and 14 s holds, no bullet). With a Wyvernheart
+    // gun, once the button has been held this long without a normal shot, auto
+    // fire holds the press until the button is let go.
+    public const double GatlingWait = .35;
+    public static bool HoldForGatling(int kind, double heldSeconds, bool shotSincePress) =>
+        kind == 1 && !shotSincePress && heldSeconds >= GatlingWait;
     // F9 speed sliders: clamped to the ladder's ends, close to 1 snaps to normal.
     public static float SpeedFactor(float value) =>
         !float.IsFinite(value) ? 1 : MathF.Abs(value - 1) < .02f ? 1 : Math.Clamp(value, MinSpeed, MaxSpeed);

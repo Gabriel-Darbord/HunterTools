@@ -18,7 +18,8 @@ public sealed partial class Plugin
     private volatile bool _firing;
     private RapidFire? _rapid;
     private ToolRules.BowgunShot _lastShot = ToolRules.BowgunShot.None;
-    private bool _shot, _holding;
+    private bool _shot, _holding, _shotSincePress, _gatlingHold;
+    private long _pressSince;
     private int _shots;
     // Shots per second (0.17.0): shots seen in the last second, for finding how
     // far fire speed can go before bullets go missing. Logged every 2 s while firing.
@@ -40,7 +41,13 @@ public sealed partial class Plugin
     {
         var now = ReadShot(player);
         _shot = ToolRules.ShotFired(_lastShot, now);
-        _holding = ToolRules.HeartFiring(_lastShot, now) || _sniping;
+        long tick = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (!Down(VkLeftButton)) { _pressSince = 0; _shotSincePress = false; _gatlingHold = false; }
+        else if (_pressSince == 0) _pressSince = tick;
+        if (_shot) _shotSincePress = true;
+        double held = _pressSince == 0 ? 0 : (tick - _pressSince) / (double)System.Diagnostics.Stopwatch.Frequency;
+        _gatlingHold |= ToolRules.HoldForGatling(now.Kind, held, _shotSincePress);
+        _holding = ToolRules.HeartFiring(_lastShot, now) || _sniping || _gatlingHold;
         if (_shot) _shots++;
         UpdateShotRate(player);
         bool bowgun = player?.CurrentWeaponType is WeaponType.LightBowgun or WeaponType.HeavyBowgun;
