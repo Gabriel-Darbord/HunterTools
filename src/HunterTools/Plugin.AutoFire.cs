@@ -47,7 +47,7 @@ public sealed partial class Plugin
         if (_shot) _shotSincePress = true;
         double held = _pressSince == 0 ? 0 : (tick - _pressSince) / (double)System.Diagnostics.Stopwatch.Frequency;
         _gatlingHold |= ToolRules.HoldForGatling(now.Kind, held, _shotSincePress);
-        _holding = ToolRules.HeartFiring(_lastShot, now) || _sniping || _gatlingHold;
+        _holding = ToolRules.HeartFiring(_lastShot, now) || _snipeHold || _gatlingHold;
         if (_shot) _shots++;
         UpdateShotRate(player);
         bool bowgun = player?.CurrentWeaponType is WeaponType.LightBowgun or WeaponType.HeavyBowgun;

@@ -260,6 +260,26 @@ public static class ToolRules
     // 2026-12-19 at x15: auto fire keeps the press during every SIT_AIM action.
     public static bool Sniping(string? action) => action is not null && action.Contains("SIT_AIM", StringComparison.Ordinal);
 
+    // 0.21.1: recorded 2026-12-20 at snipe speed x15 with 0.21.0: a held button
+    // gives one snipe only (SHOOT_SIT_AIM, SHOOT_SIT_AIM_END, IDLE: the hunter
+    // stands up by itself, IDLE_TO_SIT_AIM, then SIT_AIM_IDLE for 4 s with no
+    // second snipe: a snipe needs a new press). So auto fire holds the press
+    // through the snipe and the kneel, and re-presses only in SIT_AIM_IDLE.
+    public static bool SnipeHold(string? action) => Sniping(action) && !action!.EndsWith("::SIT_AIM_IDLE", StringComparison.Ordinal);
+
+    // 0.21.1 Stay kneeling: with auto fire and the button held, the stand-up the
+    // game starts after a snipe (IDLE or SIT_AIM_TO_IDLE after a SHOOT_SIT_AIM...,
+    // or SIT_AIM_TO_IDLE from SIT_AIM_IDLE on auto fire's short release) becomes
+    // SIT_AIM_IDLE, so the next snipe starts from the kneel.
+    public static bool StandsUpFromSnipe(string? previous, string? next)
+    {
+        if (previous is null || next is null) return false;
+        bool afterShot = previous.Contains("::SHOOT_SIT_AIM", StringComparison.Ordinal);
+        bool kneeling = previous.EndsWith("::SIT_AIM_IDLE", StringComparison.Ordinal);
+        bool standing = next.EndsWith("::SIT_AIM_TO_IDLE", StringComparison.Ordinal) || (afterShot && next.EndsWith("::IDLE", StringComparison.Ordinal));
+        return standing && (afterShot || kneeling) && previous.StartsWith("WP_12::", StringComparison.Ordinal);
+    }
+
     // 0.21.0 Find best fire speed (Plugin.FireTune): the speeds tried, as the
     // combined factor the hunter's animations get (hunter speed x fire speed, at
     // most MaxFireSpeed), turned into fire speeds for the hunter speed set now.
