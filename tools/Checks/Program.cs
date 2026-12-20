@@ -111,7 +111,9 @@ Require(ToolRules.NoKnockback(7) == 39 && ToolRules.NoKnockback(0) == 39 && Tool
     && !ToolRules.HoldForGatling(2, 2, false) && !ToolRules.HoldForGatling(0, 2, false), "HoldForGatling");
 Require(ToolRules.SnipeHold("WP_12::SHOOT_SIT_AIM") && ToolRules.SnipeHold("WP_12::IDLE_TO_SIT_AIM") && ToolRules.SnipeHold("WP_12::SHOOT_SIT_AIM_END") && !ToolRules.SnipeHold("WP_12::SIT_AIM_IDLE") && !ToolRules.SnipeHold("WP_12::AIM_IDLE") && !ToolRules.SnipeHold(null), "SnipeHold");
 Require(ToolRules.StandsUpFromSnipe("WP_12::SHOOT_SIT_AIM_END", "WP_12::IDLE") && ToolRules.StandsUpFromSnipe("WP_12::SIT_AIM_IDLE", "WP_12::SIT_AIM_TO_IDLE") && ToolRules.StandsUpFromSnipe("WP_12::SHOOT_SIT_AIM", "WP_12::SIT_AIM_TO_IDLE")
-    && !ToolRules.StandsUpFromSnipe("WP_12::SIT_AIM_IDLE", "WP_12::IDLE") && !ToolRules.StandsUpFromSnipe("WP_12::AIM_IDLE", "WP_12::IDLE") && !ToolRules.StandsUpFromSnipe(null, "WP_12::IDLE"), "StandsUpFromSnipe");
+    && !ToolRules.StandsUpFromSnipe("WP_12::SIT_AIM_IDLE", "WP_12::IDLE") && !ToolRules.StandsUpFromSnipe("WP_12::AIM_IDLE", "WP_12::IDLE") && !ToolRules.StandsUpFromSnipe(null, "WP_12::IDLE")
+    && ToolRules.StandsUpFromSnipe("WP_12::SHOOT_SIT_AIM", "WP_12::SHOOT_SIT_AIM_END") && ToolRules.StandsUpFromSnipe("WP_12::SHOOT_SIT_AIM_QUICK", "WP_12::SHOOT_SIT_AIM_END")
+    && !ToolRules.StandsUpFromSnipe("WP_12::SHOOT_SIT_AIM_END", "WP_12::SHOOT_SIT_AIM_END") && !ToolRules.StandsUpFromSnipe("WP_12::SIT_AIM_IDLE", "WP_12::SHOOT_SIT_AIM"), "StandsUpFromSnipe");
 Require(ToolRules.Sniping("WP_12::SHOOT_SIT_AIM") && ToolRules.Sniping("WP_12::SIT_AIM_IDLE") && ToolRules.Sniping("WP_12::SHOOT_SIT_AIM_QUICK") && !ToolRules.Sniping("WP_12::SHOOT_MIDDLE") && !ToolRules.Sniping("WP_12::AIM_IDLE") && !ToolRules.Sniping(null), "Auto fire holds the press through Wyvernsnipe");
         Require(ToolRules.TuneCandidates(1).SequenceEqual(ToolRules.TuneSpeeds) && ToolRules.TuneCandidates(2).SequenceEqual(new[] { 1f, 1.5f, 2, 2.5f, 3, 4, 5, 6, 7.5f, 10, 12.5f, 15, 20, 25 })
             && ToolRules.TuneCandidates(50).SequenceEqual(new[] { 1f }) && ToolRules.TuneCandidates(float.NaN).SequenceEqual(ToolRules.TuneSpeeds)

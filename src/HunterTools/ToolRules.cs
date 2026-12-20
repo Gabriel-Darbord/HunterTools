@@ -271,12 +271,17 @@ public static class ToolRules
     // game starts after a snipe (IDLE or SIT_AIM_TO_IDLE after a SHOOT_SIT_AIM...,
     // or SIT_AIM_TO_IDLE from SIT_AIM_IDLE on auto fire's short release) becomes
     // SIT_AIM_IDLE, so the next snipe starts from the kneel.
+    // 0.21.2: tried 2026-12-20 with 0.21.1: snipes repeated (about 4-5 a second at
+    // x15) but the hunter still stood up: the stand-up is SHOOT_SIT_AIM_END itself,
+    // played before the IDLE that 0.21.1 redirected. So the shot's end
+    // (SHOOT_SIT_AIM or SHOOT_SIT_AIM_QUICK to SHOOT_SIT_AIM_END) goes to the kneel too.
     public static bool StandsUpFromSnipe(string? previous, string? next)
     {
         if (previous is null || next is null) return false;
         bool afterShot = previous.Contains("::SHOOT_SIT_AIM", StringComparison.Ordinal);
         bool kneeling = previous.EndsWith("::SIT_AIM_IDLE", StringComparison.Ordinal);
-        bool standing = next.EndsWith("::SIT_AIM_TO_IDLE", StringComparison.Ordinal) || (afterShot && next.EndsWith("::IDLE", StringComparison.Ordinal));
+        bool shotEnds = afterShot && !previous.EndsWith("::SHOOT_SIT_AIM_END", StringComparison.Ordinal) && next.EndsWith("::SHOOT_SIT_AIM_END", StringComparison.Ordinal);
+        bool standing = shotEnds || next.EndsWith("::SIT_AIM_TO_IDLE", StringComparison.Ordinal) || (afterShot && next.EndsWith("::IDLE", StringComparison.Ordinal));
         return standing && (afterShot || kneeling) && previous.StartsWith("WP_12::", StringComparison.Ordinal);
     }
 
