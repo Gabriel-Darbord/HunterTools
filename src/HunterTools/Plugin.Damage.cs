@@ -165,7 +165,11 @@ public sealed partial class Plugin
         }
         ref uint element = ref MemoryUtil.GetRef<uint>(param + ElementField);
         if (element != state.ElementWritten) state.ElementOriginal = element;
-        int forced = incoming ? -1 : _elementOverride;
+        // 0.21.3: fireblight came through No afflictions (user, 2026-12-20): blights
+        // come from the hit's element, not from the status fields. With No
+        // afflictions, monster hits have no element (0 = none in SPL's ElementType),
+        // so no fire, water, thunder, ice or dragon blight; their raw damage stays.
+        int forced = incoming ? (_noAffliction ? 0 : -1) : _elementOverride;
         element = state.ElementWritten = forced is >= 0 and <= 5 ? (uint)forced : state.ElementOriginal;
         any |= forced >= 0;
         ref uint knock = ref MemoryUtil.GetRef<uint>(param + KnockbackField);
@@ -227,7 +231,7 @@ public sealed partial class Plugin
         _noAffliction = !_noAffliction;
         if (_noAffliction && _hunterAilmentField >= 0) { _hunterAilmentField = -1; Rec("hits-give nothing extra"); }
         _damageDirty = true;
-        Say(_noAffliction ? "No afflictions: monster hits give no poison, paralysis, sleep, stun, blast, bleeding or effluvia." : "Afflictions normal.");
+        Say(_noAffliction ? "No afflictions: monster hits give no poison, paralysis, sleep, stun, blast, bleeding, effluvia or blights (their element is removed)." : "Afflictions normal.");
         Rec("no-affliction " + OnOff(_noAffliction));
     }
 

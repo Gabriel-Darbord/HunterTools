@@ -107,7 +107,7 @@ public sealed partial class Plugin
             ImGui.SameLine();
             bool noAffliction = _noAffliction;
             if (ImGui.Checkbox("No afflictions", ref noAffliction)) _requests.Enqueue(_ => ToggleNoAffliction());
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Monster hits give no poison, paralysis, sleep, stun, blast, bleeding or effluvia,\nand any paralysis, sleep or stun that starts anyway is cancelled.");
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Monster hits give no poison, paralysis, sleep, stun, blast, bleeding or effluvia,\nand no fire, water, thunder, ice or dragon blight (their element is removed;\nraw damage stays). Any paralysis, sleep or stun that starts anyway is cancelled.");
             ImGui.SetNextItemWidth(160);
             int given = Array.IndexOf(HunterAilmentFields, _hunterAilmentField) + 1;
             if (ImGui.Combo("Monster hits give me##hunter-ailment", ref given, HunterAilmentChoices, HunterAilmentChoices.Length)) { var field = given == 0 ? -1 : HunterAilmentFields[given - 1]; _requests.Enqueue(_ => SetHunterAilment(field)); }
