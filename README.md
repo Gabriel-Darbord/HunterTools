@@ -230,7 +230,7 @@ Not tried in game: all of the above; check that the pouch count stays put, that 
 
 0.4.0, 2026-12-05: hunter speed (Ctrl+R, F9 Hunter section, status window row). Not tried in game: watch whether running really covers ground faster and whether weapon motions behave; the log lines `hunter action at x...` are wanted for a movement-only option.
 
-0.3.4, 2026-12-05: monster names with accents (French game: "Vaal Hazak Fléau") are shown correctly. SharpPluginLoader decodes the game's UTF-8 names with the Windows code page (still so in 3.1.0); HunterTools re-decodes them (`ToolRules.RepairAnsiUtf8`, covered by the checks).
+0.3.4, 2026-12-05: monster names with accents (games not in English) are shown correctly. SharpPluginLoader decodes the game's UTF-8 names with the Windows code page (still so in 3.1.0); HunterTools re-decodes them (`ToolRules.RepairAnsiUtf8`, covered by the checks).
 
 0.3.3, 2026-12-05: the status window has a close button (X), like the
 other mods' windows; it hides the window like Insert.

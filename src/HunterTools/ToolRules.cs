@@ -367,7 +367,7 @@ public static class ToolRules
 
     // SharpPluginLoader (2.0.0, still in 3.1.0) builds monster names with
     // new string(sbyte*), which decodes the game's UTF-8 text with the Windows
-    // ANSI code page: "Fléau" arrives as "FlÃ©au". Re-encode with that code
+    // ANSI code page: "café" arrives as "cafÃ©". Re-encode with that code
     // page and decode as strict UTF-8; anything that does not round-trip is
     // returned unchanged.
     public static string RepairAnsiUtf8(string text, int codePage)
